@@ -1,0 +1,81 @@
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { brl, dataBR, diffDias } from '../domain/formato'
+import { useStore, useUsuario } from '../store'
+import {
+  Alerta, ApprovalPanel, Button, Card, ConfirmDialog, EmptyState, EstimativaLinhas, Field, inputCls, PageHeader, StatusBadge, Tag, TripHeader,
+} from '../components/ui'
+
+export default function Aprovacoes() {
+  const u = useUsuario()!
+  const { viagens, usuarios, projetos, decidir, hoje } = useStore()
+  const [params, setParams] = useSearchParams()
+  const [acao, setAcao] = useState<'aprovar' | 'reprovar' | null>(null)
+  const [coment, setComent] = useState('')
+  const [erro, setErro] = useState('')
+  const alvo = u.perfil === 'DFI' ? 'aguardando_diretoria' : 'aguardando_gestor'
+  const fila = viagens.filter((v) => v.status === alvo)
+  const sel = fila.find((v) => v.id === params.get('v')) ?? fila[0]
+  const nome = (id: string) => usuarios.find((x) => x.id === id)?.nome ?? ''
+  const proprio = sel?.viajanteId === u.id
+
+  const concluir = () => {
+    if (!sel || !acao) return
+    if (acao === 'reprovar' && coment.trim().length < 5) return setErro('A justificativa é obrigatória para reprovar.')
+    try { decidir(sel.id, acao === 'aprovar', coment || undefined); setAcao(null); setComent(''); setErro(''); setParams({}) } catch (e) { setErro((e as Error).message) }
+  }
+
+  return (
+    <>
+      <PageHeader titulo="Aprovar viagem" sub={u.perfil === 'DFI' ? 'Segunda alçada: valor alto ou internacional.' : 'Primeira alçada: viagens da equipe.'} />
+      {fila.length === 0 ? <EmptyState titulo="Nada pendente" texto="Nenhuma viagem aguardando sua decisão." /> : (
+        <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+          <Card className="p-0">
+            <ul className="divide-y divide-linha" aria-label="Fila de aprovação">
+              {fila.map((v) => {
+                const esperando = diffDias(v.criadaEm, hoje)
+                return (
+                  <li key={v.id}><button onClick={() => setParams({ v: v.id })} aria-current={sel?.id === v.id} className={`w-full px-4 py-3 text-left hover:bg-ice-100 ${sel?.id === v.id ? 'bg-ice-100 shadow-[inset_3px_0_0_var(--color-teal-500)]' : ''}`}>
+                    <p className="num text-xs font-semibold text-muted">{v.numero}</p>
+                    <p className="text-sm font-semibold">{nome(v.viajanteId)} → {v.trechos[0]?.destino}</p>
+                    <p className="num flex justify-between text-xs text-muted"><span>{brl(v.estimativa.total)}</span><span>aguardando {Math.max(0, esperando)} d</span></p>
+                  </button></li>
+                )
+              })}
+            </ul>
+          </Card>
+          {sel && (
+            <div className="space-y-4 pb-24">
+              <TripHeader v={sel} viajante={nome(sel.viajanteId)} projeto={projetos.find((p) => p.id === sel.projetoId)?.codigo} />
+              {sel.justificativaUrgencia && <Alerta titulo="Justificativa de urgência (RN01)">{sel.justificativaUrgencia}</Alerta>}
+              <div className="grid gap-4 md:grid-cols-2">
+                <Card titulo="Roteiro">
+                  <ul className="space-y-1.5 text-sm">{sel.trechos.map((t) => <li key={t.id} className="flex justify-between gap-2"><span>{t.origem} → {t.destino}</span><span className="num">{dataBR(t.data)}</span></li>)}</ul>
+                  <p className="mt-3 text-sm text-muted">{sel.motivo}</p>
+                  {sel.internacional && <div className="mt-2"><Tag tom="andamento">Internacional</Tag></div>}
+                </Card>
+                <Card titulo="Estimativa"><Tag tom="cancelado">Estimado</Tag><div className="mt-2"><EstimativaLinhas e={sel.estimativa} /></div></Card>
+              </div>
+              <ApprovalPanel historico={sel.historico} />
+              <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t border-linha bg-white p-4 md:-mx-0 md:rounded-[10px] md:border">
+                <StatusBadge status={sel.status} />
+                {proprio && <span className="text-sm font-medium text-[#A33B3B]">RN03: você não aprova a própria viagem.</span>}
+                <div className="ml-auto flex flex-wrap gap-2">
+                  <span title="A T06 prevê este botão, mas o fluxo não tem status de retorno antes da aprovação."><Button variante="secundario" disabled>Devolver para ajuste <Tag tom="pendente">Regra em aberto</Tag></Button></span>
+                  <Button variante="perigo" disabled={proprio} onClick={() => { setErro(''); setAcao('reprovar') }}>Reprovar</Button>
+                  <Button disabled={proprio} onClick={() => { setErro(''); setAcao('aprovar') }}>Aprovar</Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      <ConfirmDialog aberto={!!acao} titulo={acao === 'aprovar' ? 'Aprovar esta viagem?' : 'Reprovar esta viagem?'} perigo={acao === 'reprovar'} rotuloOk={acao === 'aprovar' ? 'Aprovar' : 'Reprovar'}
+        texto={acao === 'aprovar' && sel ? (sel.status === 'aguardando_gestor' && (sel.estimativa.total > 6000 || sel.internacional) ? 'Seguirá para a diretoria (RN02).' : 'A viagem seguirá para reservas.') : undefined}
+        onCancelar={() => { setAcao(null); setErro('') }} onOk={concluir}>
+        <div className="mt-3"><Field label={acao === 'reprovar' ? 'Justificativa (obrigatória)' : 'Comentário (opcional)'} erro={erro}>
+          <textarea className={inputCls + ' h-20 py-2'} value={coment} onChange={(e) => setComent(e.target.value)} /></Field></div>
+      </ConfirmDialog>
+    </>
+  )
+}

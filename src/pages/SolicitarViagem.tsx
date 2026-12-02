@@ -1,0 +1,163 @@
+import { Plus, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { brl } from '../domain/formato'
+import { bloqueadoPorPrestacao, calcularEstimativa, exigeDiretoria, exigeJustificativaUrgencia, limiteAdiantamento, quemAprova, statusInicial, antecedenciaAerea } from '../domain/regras'
+import type { Trecho, Transporte } from '../domain/tipos'
+import { useStore, useUsuario, type NovaViagem } from '../store'
+import { Alerta, Button, Card, EstimativaLinhas, Field, inputCls, PageHeader, Tag, TripSegmentCard } from '../components/ui'
+
+const vazio = (n: number): Trecho => ({ id: `t${n}${Math.random().toString(36).slice(2, 6)}`, origem: '', destino: '', data: '', transporte: 'aereo' })
+const PASSOS = ['Dados', 'Trechos', 'Hospedagem e necessidades', 'Revisão e envio']
+
+export default function SolicitarViagem() {
+  const u = useUsuario()!
+  const { projetos, viagens, hoje, rascunho, salvarRascunho, criarViagem, politica } = useStore()
+  const nav = useNavigate()
+  const [passo, setPasso] = useState(0)
+  const [f, setF] = useState<NovaViagem>(rascunho ?? {
+    projetoId: '', motivo: '', internacional: false, trechos: [vazio(1), vazio(2)], noites: 1, comAlimentacao: true, comTransporteLocal: true, adiantamento: 0,
+  })
+  const [just, setJust] = useState(f.justificativaUrgencia ?? '')
+  const [tentou, setTentou] = useState(false)
+  const [salvo, setSalvo] = useState(false)
+  const [erroEnvio, setErroEnvio] = useState('')
+
+  const bloqueios = bloqueadoPorPrestacao(viagens, u.id, hoje, politica)
+  const destino = statusInicial(u.perfil)
+  const est = useMemo(() => calcularEstimativa(f, politica), [f, politica])
+  const urgencia = exigeJustificativaUrgencia(f.trechos, hoje, politica)
+  const antec = antecedenciaAerea(f.trechos, hoje)
+  const limite = limiteAdiantamento(est, politica)
+  const aprovadores = quemAprova(u.perfil, est.total, f.internacional, politica)
+  const fora = exigeDiretoria(est.total, f.internacional, politica)
+  useEffect(() => { if (f.adiantamento > limite) setF((x) => ({ ...x, adiantamento: limite })) }, [limite, f.adiantamento])
+
+  const set = <K extends keyof NovaViagem>(k: K, v: NovaViagem[K]) => setF((x) => ({ ...x, [k]: v }))
+  const setT = (i: number, p: Partial<Trecho>) => set('trechos', f.trechos.map((t, j) => (j === i ? { ...t, ...p } : t)))
+
+  const err = {
+    dados: !f.projetoId || f.motivo.trim().length < 5,
+    trechos: f.trechos.some((t) => !t.origem || !t.destino || !t.data),
+    urgencia: urgencia && just.trim().length < 5,
+  }
+  const bloqueado = bloqueios.length > 0 || 'bloqueado' in destino
+  const proximo = () => {
+    setTentou(true)
+    if (passo === 0 && err.dados) return
+    if (passo === 1 && err.trechos) return
+    setTentou(false)
+    setPasso(passo + 1)
+  }
+  const enviar = () => {
+    setTentou(true)
+    if (err.dados || err.trechos || err.urgencia || bloqueado) return
+    try {
+      const id = criarViagem({ ...f, justificativaUrgencia: urgencia ? just : undefined })
+      nav(`/viagens/${id}`)
+    } catch (e) { setErroEnvio((e as Error).message) }
+  }
+
+  return (
+    <>
+      <PageHeader titulo="Solicitar viagem" sub="Preencha em 4 passos. A estimativa e o fluxo de aprovação são calculados automaticamente." />
+      {bloqueios.length > 0 && <div className="mb-4"><Alerta tom="reprovado" titulo="Solicitação bloqueada (RN05)">Prestação de contas vencida em {bloqueios.map((b) => b.numero).join(', ')}. Regularize em Minhas pendências.</Alerta></div>}
+      {'bloqueado' in destino && <div className="mb-4"><Alerta tom="reprovado" titulo="Regra em aberto">{destino.bloqueado}</Alerta></div>}
+      <ol className="mb-6 flex flex-wrap gap-2" aria-label="Passos">
+        {PASSOS.map((p, i) => (
+          <li key={p} aria-current={i === passo ? 'step' : undefined} className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${i === passo ? 'border-teal-500 bg-teal-500 text-white' : i < passo ? 'border-teal-500 text-teal-700' : 'border-[#C9D3DD] text-muted'}`}>
+            <span className="num">{i < passo ? '✓' : i + 1}</span> {p}
+          </li>
+        ))}
+      </ol>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          {passo === 0 && (
+            <Card titulo="Dados da viagem">
+              <div className="space-y-4">
+                <Field label="Projeto / centro de custo" erro={tentou && !f.projetoId ? 'Selecione o projeto.' : undefined}>
+                  <select className={inputCls} value={f.projetoId} onChange={(e) => set('projetoId', e.target.value)}>
+                    <option value="">Selecione…</option>
+                    {projetos.filter((p) => p.ativo).map((p) => <option key={p.id} value={p.id}>{p.codigo} · {p.nome} ({p.cliente})</option>)}
+                  </select>
+                </Field>
+                <Field label="Motivo da viagem" erro={tentou && f.motivo.trim().length < 5 ? 'Descreva o motivo (mín. 5 caracteres).' : undefined}>
+                  <textarea className={inputCls + ' h-24 py-2'} value={f.motivo} onChange={(e) => set('motivo', e.target.value)} />
+                </Field>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={f.internacional} onChange={(e) => set('internacional', e.target.checked)} /> Viagem internacional <span className="text-xs text-muted">(exige gestor e diretor financeiro)</span></label>
+              </div>
+            </Card>
+          )}
+          {passo === 1 && (
+            <div className="space-y-3">
+              {f.trechos.map((t, i) => (
+                <TripSegmentCard key={t.id} t={t} indice={i}>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="Origem" erro={tentou && !t.origem ? 'Obrigatório' : undefined}><input className={inputCls} value={t.origem} onChange={(e) => setT(i, { origem: e.target.value })} /></Field>
+                    <Field label="Destino" erro={tentou && !t.destino ? 'Obrigatório' : undefined}><input className={inputCls} value={t.destino} onChange={(e) => setT(i, { destino: e.target.value })} /></Field>
+                    <Field label="Data" erro={tentou && !t.data ? 'Obrigatório' : undefined}><input type="date" className={inputCls} value={t.data} onChange={(e) => setT(i, { data: e.target.value })} /></Field>
+                    <Field label="Transporte"><select className={inputCls} value={t.transporte} onChange={(e) => setT(i, { transporte: e.target.value as Transporte })}>
+                      <option value="aereo">Aéreo</option><option value="rodoviario">Rodoviário</option><option value="carro">Carro próprio (km)</option></select></Field>
+                  </div>
+                  {f.trechos.length > 1 && <Button variante="fantasma" className="mt-2 h-8 px-2 text-xs" onClick={() => set('trechos', f.trechos.filter((_, j) => j !== i))}><Trash2 size={14} /> Remover trecho</Button>}
+                </TripSegmentCard>
+              ))}
+              <Button variante="secundario" onClick={() => set('trechos', [...f.trechos, vazio(f.trechos.length + 1)])}><Plus size={16} /> Adicionar trecho</Button>
+              {urgencia && (
+                <Alerta tom="pendente" titulo={`Urgência (RN01): aéreo com ${antec} dia(s) de antecedência`}>
+                  São exigidos {politica.antecedenciaAereo} dias. Justifique a urgência para enviar.
+                  <textarea aria-label="Justificativa de urgência" className={inputCls + ' mt-2 h-20 bg-white py-2'} value={just} onChange={(e) => setJust(e.target.value)} placeholder="Justificativa obrigatória" />
+                </Alerta>
+              )}
+            </div>
+          )}
+          {passo === 2 && (
+            <Card titulo="Hospedagem e necessidades">
+              <div className="space-y-4">
+                <Field label="Noites de hospedagem"><input type="number" min={0} className={inputCls} value={f.noites} onChange={(e) => set('noites', Math.max(0, Number(e.target.value)))} /></Field>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={f.comAlimentacao} onChange={(e) => set('comAlimentacao', e.target.checked)} /> Alimentação</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={f.comTransporteLocal} onChange={(e) => set('comTransporteLocal', e.target.checked)} /> Transporte local</label>
+                <Field label="Adiantamento (R$)" dica={`Máximo ${brl(limite)} = 80% de alimentação + transporte local (RN04).`}>
+                  <input type="number" min={0} max={limite} step="0.01" className={inputCls + ' num'} value={f.adiantamento} onChange={(e) => set('adiantamento', Math.min(limite, Math.max(0, Number(e.target.value))))} />
+                </Field>
+              </div>
+            </Card>
+          )}
+          {passo === 3 && (
+            <Card titulo="Revisão">
+              <dl className="space-y-2 text-sm">
+                <div className="flex justify-between"><dt className="text-muted">Projeto</dt><dd>{projetos.find((p) => p.id === f.projetoId)?.codigo}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted">Motivo</dt><dd className="max-w-[60%] text-right">{f.motivo}</dd></div>
+                {f.trechos.map((t, i) => <div key={t.id} className="flex justify-between"><dt className="text-muted">Trecho {i + 1}</dt><dd className="num">{t.origem} → {t.destino} · {t.data.split('-').reverse().join('/')} · {t.transporte}</dd></div>)}
+                <div className="flex justify-between"><dt className="text-muted">Adiantamento</dt><dd className="num">{brl(f.adiantamento)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted">Aprovação</dt><dd>{aprovadores.join(' → ') || 'Bloqueada'}</dd></div>
+              </dl>
+              {urgencia && <div className="mt-3"><Alerta titulo="Justificativa de urgência">{just || <span className="font-semibold">Obrigatória: volte ao passo Trechos.</span>}</Alerta></div>}
+              {tentou && err.urgencia && <p className="mt-2 text-sm font-medium text-[#A33B3B]" role="alert">Informe a justificativa de urgência no passo Trechos.</p>}
+              {erroEnvio && <p className="mt-2 text-sm font-medium text-[#A33B3B]" role="alert">{erroEnvio}</p>}
+            </Card>
+          )}
+          <div className="flex flex-wrap justify-between gap-2">
+            <div className="flex gap-2">
+              {passo > 0 && <Button variante="secundario" onClick={() => setPasso(passo - 1)}>Voltar</Button>}
+              <Button variante="fantasma" onClick={() => { salvarRascunho({ ...f, justificativaUrgencia: just }); setSalvo(true) }}>{salvo ? 'Rascunho salvo ✓' : 'Salvar rascunho'}</Button>
+            </div>
+            {passo < 3 ? <Button onClick={proximo}>Continuar</Button> : <Button onClick={enviar} disabled={bloqueado}>Enviar solicitação</Button>}
+          </div>
+        </div>
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <Card titulo="Estimativa automática">
+            <Tag tom="cancelado">Estimado — ainda não reservado</Tag>
+            <div className="mt-3"><EstimativaLinhas e={est} /></div>
+            <p className="mt-3 text-xs">{fora ? <Tag tom="pendente">{f.internacional ? 'Internacional' : `Acima de ${brl(politica.limiteGestor)}`}: dupla alçada</Tag> : <Tag tom="ok">Dentro da política do gestor</Tag>}</p>
+            <div className="mt-4 border-t border-linha pt-3">
+              <p className="text-xs font-semibold text-muted">QUEM VAI APROVAR</p>
+              <p className="mt-1 text-sm font-medium">{aprovadores.length ? aprovadores.join(' → ') : '—'}</p>
+              {u.perfil === 'GES' && <p className="mt-1 text-xs text-muted">Você é gestor: não aprova a própria viagem (RN03).</p>}
+            </div>
+          </Card>
+        </aside>
+      </div>
+    </>
+  )
+}

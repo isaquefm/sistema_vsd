@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import {
+  bloqueadoPorPrestacao, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
+  exigeJustificativaUrgencia, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
+} from './regras'
+import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, TRANSICOES } from './status'
+import type { Despesa, Trecho, Viagem } from './tipos'
+
+const trecho = (data: string, transporte: Trecho['transporte'] = 'aereo'): Trecho => ({ id: 'x', origem: 'A', destino: 'B', data, transporte })
+const desp = (o: Partial<Despesa>): Despesa => ({ id: 'd', categoria: 'Outros', data: '2026-12-01', valor: 10, descricao: '', situacao: 'lancada', aceito: 0, glosa: 0, ...o })
+
+describe('Cenários de aceite', () => {
+  it('1. aéreo com 6 dias de antecedência exige justificativa (RN01)', () => {
+    expect(exigeJustificativaUrgencia([trecho('2026-12-16')], '2026-12-10')).toBe(true)
+    expect(exigeJustificativaUrgencia([trecho('2026-12-20')], '2026-12-10')).toBe(false)
+    expect(exigeJustificativaUrgencia([trecho('2026-12-12', 'rodoviario')], '2026-12-10')).toBe(false)
+  })
+  it('2. R$ 8.000 vai ao gestor e depois ao diretor (RN02)', () => {
+    expect(exigeDiretoria(8000, false)).toBe(true)
+    expect(exigeDiretoria(6000, false)).toBe(false)
+    expect(exigeDiretoria(1000, true)).toBe(true)
+    expect(quemAprova('VIA', 8000, false)).toEqual(['Gestor', 'Diretor financeiro'])
+  })
+  it('3. 120 km = R$ 132,00 (RN09)', () => expect(calcularKm(120)).toBe(132))
+  it('4. adiantamento 800 e aprovado 650 => 150 a devolver (RN10)', () => expect(calcularSaldo(800, 650)).toBe(150))
+  it('5. prestação vencida bloqueia nova solicitação (RN05)', () => {
+    const v = { viajanteId: 'u1', status: 'aguardando_prestacao', dataRetorno: '2026-11-20' } as Viagem
+    expect(bloqueadoPorPrestacao([v], 'u1', '2026-12-10')).toHaveLength(1)
+    expect(bloqueadoPorPrestacao([v], 'u2', '2026-12-10')).toHaveLength(0)
+    expect(diasUteisApos('2026-12-04', '2026-12-10')).toBe(4)
+  })
+  it('6. viajante gestor vai à diretoria (RN03)', () => {
+    expect(statusInicial('GES')).toEqual({ status: 'aguardando_diretoria' })
+    expect(statusInicial('VIA')).toEqual({ status: 'aguardando_gestor' })
+    expect('bloqueado' in statusInicial('DFI')).toBe(true)
+  })
+  it('7. despesa sem comprovante impede envio; km não exige', () => {
+    expect(podeEnviarPrestacao({ despesas: [desp({})] })).toBe(false)
+    expect(podeEnviarPrestacao({ despesas: [desp({ comprovante: 'a.pdf' }), desp({ categoria: 'Quilometragem', km: 10 })] })).toBe(true)
+  })
+  it('8. cancelar só antes da emissão', () => {
+    expect(podeCancelar('aprovada')).toBe(true)
+    expect(podeCancelar('reservas_emitidas')).toBe(false)
+    expect(podeTransitar('aguardando_gestor', 'cancelada')).toBe(true)
+  })
+})
+
+describe('RN04 e estimativa', () => {
+  it('limite de adiantamento = 80% de alimentação + transporte local', () => {
+    expect(limiteAdiantamento({ alimentacao: 600, transporteLocal: 350 })).toBe(760)
+  })
+  it('estimativa da VG-2026-00123', () => {
+    const e = calcularEstimativa({ trechos: [trecho('2026-12-18'), trecho('2026-12-22')], noites: 4, internacional: false, comAlimentacao: true, comTransporteLocal: true })
+    expect(e.total).toBe(5370)
+  })
+})
+
+describe('Máquina de estados', () => {
+  it('tem exatamente 12 status', () => expect(ORDEM).toHaveLength(12))
+  it('estados finais não têm saída', () => {
+    expect(TRANSICOES.encerrada).toEqual([])
+    expect(TRANSICOES.cancelada).toEqual([])
+  })
+  it('conferência: devolvida, a acertar ou encerrada', () => {
+    expect(resultadoConferencia(150, false)).toBe('aguardando_acerto')
+    expect(resultadoConferencia(0, false)).toBe('encerrada')
+    expect(resultadoConferencia(-50, false)).toBe('encerrada')
+    expect(resultadoConferencia(150, true)).toBe('devolvida')
+  })
+  it('devolvida só volta para prestação enviada', () => expect(TRANSICOES.devolvida).toEqual(['prestacao_enviada']))
+})

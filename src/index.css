@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-navy-900: #142B45;
+  --color-navy-800: #1D3C59;
+  --color-teal-700: #167C80;
+  --color-teal-500: #24A6A0;
+  --color-amber-500: #D9A441;
+  --color-ice-100: #EAF2F5;
+  --color-canvas: #F5F7FA;
+  --color-ok: #16845B;
+  --color-andamento: #3478C5;
+  --color-pendente: #D9A441;
+  --color-reprovado: #C94C4C;
+  --color-cancelado: #64748B;
+  --color-linha: #E5EAF0;
+  --color-muted: #5B6B7D;
+}
+
+html, body, #root { height: 100%; }
+body { font-family: var(--font-sans); background: var(--color-canvas); color: var(--color-navy-900); font-size: 14px; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--color-teal-500); outline-offset: 2px; }
+button:disabled { cursor: not-allowed; }
+tbody tr:hover { background: #EEF5F6; }
+@media (max-width: 767px) {
+  .cards-mobile thead { display: none; }
+  .cards-mobile tr { display: block; border: 1px solid var(--color-linha); border-radius: 10px; margin-bottom: 10px; padding: 8px 12px; background: white; }
+  .cards-mobile td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0 !important; height: auto !important; border: 0 !important; text-align: right !important; }
+  .cards-mobile td::before { content: attr(data-l); color: var(--color-muted); font-size: 12px; text-align: left; }
+}

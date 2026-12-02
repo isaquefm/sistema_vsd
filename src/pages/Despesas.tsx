@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { brl } from '../domain/formato'
+import { calcularKm, diasUteisApos, podeEnviarPrestacao, despesasSemComprovante } from '../domain/regras'
+import type { Categoria } from '../domain/tipos'
+import { useStore, useUsuario } from '../store'
+import { Alerta, Button, Card, DeadlineProgress, EmptyState, ExpenseTable, Field, FinancialSummary, inputCls, PageHeader, StatusBadge, Tag, TripHeader } from '../components/ui'
+
+const CATS: Categoria[] = ['Passagem aérea', 'Hospedagem', 'Alimentação', 'Transporte local', 'Outros']
+
+export default function Despesas() {
+  const u = useUsuario()!
+  const { viagens, hoje, politica, lancarDespesa, removerDespesa, anexarComprovante, enviarPrestacao } = useStore()
+  const [params, setParams] = useSearchParams()
+  const nav = useNavigate()
+  const minhas = viagens.filter((v) => v.viajanteId === u.id && ['aguardando_prestacao', 'devolvida', 'prestacao_enviada', 'em_conferencia', 'aguardando_acerto', 'encerrada'].includes(v.status))
+  const sel = minhas.find((v) => v.id === params.get('v')) ?? minhas.find((v) => ['aguardando_prestacao', 'devolvida'].includes(v.status)) ?? minhas[0]
+  const [cat, setCat] = useState<Categoria>('Alimentação')
+  const [data, setData] = useState(hoje)
+  const [valor, setValor] = useState('')
+  const [desc, setDesc] = useState('')
+  const [arq, setArq] = useState('')
+  const [km, setKm] = useState('')
+  const [erro, setErro] = useState('')
+  if (!sel) return (<><PageHeader titulo="Prestação de contas" /><EmptyState titulo="Nada pendente" texto="Quando você registrar o retorno de uma viagem, a prestação aparece aqui." /></>)
+  const editavel = sel.status === 'aguardando_prestacao' || sel.status === 'devolvida'
+  const usados = sel.dataRetorno ? diasUteisApos(sel.dataRetorno, hoje) : 0
+  const faltam = despesasSemComprovante(sel).length
+
+  const lancar = () => {
+    const v = Number(valor)
+    if (!v || v <= 0) return setErro('Informe um valor maior que zero.')
+    if (!desc.trim()) return setErro('Descreva a despesa.')
+    if (!arq) return setErro('Anexe o comprovante (obrigatório).')
+    lancarDespesa(sel.id, { categoria: cat, data, valor: v, descricao: desc, comprovante: arq })
+    setValor(''); setDesc(''); setArq(''); setErro('')
+  }
+  const lancarKm = () => {
+    const k = Number(km)
+    if (!k || k <= 0) return setErro('Informe os quilômetros.')
+    lancarDespesa(sel.id, { categoria: 'Quilometragem', data, valor: calcularKm(k, politica), km: k, descricao: `Quilometragem ${k} km × ${brl(politica.valorKm)}` })
+    setKm(''); setErro('')
+  }
+
+  return (
+    <>
+      <PageHeader titulo="Prestação de contas" sub="Lance suas despesas com comprovante e envie para conferência." />
+      {minhas.length > 1 && <div className="mb-4 flex flex-wrap gap-2">{minhas.map((v) => <button key={v.id} onClick={() => setParams({ v: v.id })} className={`num rounded-full border px-3 py-1.5 text-xs font-semibold ${v.id === sel.id ? 'border-teal-500 bg-teal-500 text-white' : 'border-[#C9D3DD] bg-white'}`}>{v.numero}</button>)}</div>}
+      <div className="space-y-4">
+        <TripHeader v={sel} />
+        {editavel && sel.dataRetorno && <Card><DeadlineProgress usado={usados} total={politica.prazoPrestacaoDiasUteis} rotulo="Prazo da prestação (RN05)" /></Card>}
+        {sel.status === 'devolvida' && <Alerta titulo="Devolvida pelo financeiro">Anexe novamente os comprovantes marcados e reenvie.</Alerta>}
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="space-y-4 lg:col-span-2">
+            {editavel && (
+              <>
+                <Card titulo="Lançar despesa">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="Categoria"><select className={inputCls} value={cat} onChange={(e) => setCat(e.target.value as Categoria)}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+                    <Field label="Data"><input type="date" className={inputCls} value={data} onChange={(e) => setData(e.target.value)} /></Field>
+                    <Field label="Valor (R$)"><input type="number" min={0} step="0.01" className={inputCls + ' num'} value={valor} onChange={(e) => setValor(e.target.value)} /></Field>
+                    <Field label="Descrição"><input className={inputCls} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <label className="cursor-pointer rounded-lg border border-[#C9D3DD] px-3 py-2 text-sm font-semibold hover:bg-ice-100">{arq ? `✓ ${arq}` : 'Anexar comprovante'}
+                      <input type="file" className="sr-only" onChange={(e) => setArq(e.target.files?.[0]?.name ?? '')} /></label>
+                    {arq && <button className="text-xs text-[#A33B3B] underline" onClick={() => setArq('')}>Remover</button>}
+                    <Button onClick={lancar}>Lançar despesa</Button>
+                  </div>
+                  {erro && <p className="mt-2 text-sm font-medium text-[#A33B3B]" role="alert">{erro}</p>}
+                </Card>
+                <Card titulo="Quilometragem (RN09)">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label="Quilômetros"><input type="number" min={0} className={inputCls + ' num w-32'} value={km} onChange={(e) => setKm(e.target.value)} /></Field>
+                    <p className="num pb-2 text-sm">× {brl(politica.valorKm)}/km = <strong>{brl(calcularKm(Number(km) || 0, politica))}</strong></p>
+                    <Button variante="secundario" onClick={lancarKm}>Lançar quilometragem</Button>
+                  </div>
+                </Card>
+              </>
+            )}
+            <Card titulo="Lançamentos" acao={<StatusBadge status={sel.status} />}>
+              <ExpenseTable despesas={sel.despesas} onRemover={editavel ? (id) => removerDespesa(sel.id, id) : undefined} onAnexar={editavel ? (id, n) => anexarComprovante(sel.id, id, n) : undefined} />
+            </Card>
+          </div>
+          <div className="space-y-4">
+            <FinancialSummary v={sel} />
+            {editavel && (
+              <Card>
+                {faltam > 0 && <p className="mb-2 text-sm font-medium text-[#A33B3B]" role="alert">{faltam} lançamento(s) sem comprovante.</p>}
+                <Button className="w-full" disabled={!podeEnviarPrestacao(sel)} onClick={() => { enviarPrestacao(sel.id); nav('/') }}>Enviar prestação</Button>
+                {sel.despesas.length === 0 && <p className="mt-2 text-xs text-muted">Lance ao menos uma despesa.</p>}
+              </Card>
+            )}
+            {!editavel && <Tag tom="cancelado">Somente leitura</Tag>}
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
