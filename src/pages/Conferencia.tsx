@@ -70,7 +70,7 @@ export default function Conferencia() {
             </div>}
           </Card>
         </div>
-        <div className="sticky bottom-0 z-10 grid gap-3 border-t border-linha bg-canvas pt-3 md:grid-cols-[1fr_auto] md:items-center">
+        <div className="grid gap-3 border-t border-linha pt-3 md:grid-cols-[1fr_auto] md:items-center">
           <FinancialSummary v={sel} />
           {conferindo && <div className="flex flex-col gap-1"><Button disabled={naoConferidas > 0} onClick={() => concluirConferencia(sel.id)}>Concluir conferência</Button>{naoConferidas > 0 && <span className="text-xs text-muted">{naoConferidas} despesa(s) ainda sem decisão.</span>}<StatusBadge status={sel.status} /></div>}
         </div>
