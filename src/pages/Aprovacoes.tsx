@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { exigeDiretoria } from '../domain/regras'
 import { brl, dataBR, diffDias } from '../domain/formato'
 import { useStore, useUsuario } from '../store'
 import {
@@ -8,7 +9,7 @@ import {
 
 export default function Aprovacoes() {
   const u = useUsuario()!
-  const { viagens, usuarios, projetos, decidir, hoje } = useStore()
+  const { viagens, usuarios, projetos, decidir, hoje, politica } = useStore()
   const [params, setParams] = useSearchParams()
   const [acao, setAcao] = useState<'aprovar' | 'reprovar' | null>(null)
   const [coment, setComent] = useState('')
@@ -71,7 +72,7 @@ export default function Aprovacoes() {
         </div>
       )}
       <ConfirmDialog aberto={!!acao} titulo={acao === 'aprovar' ? 'Aprovar esta viagem?' : 'Reprovar esta viagem?'} perigo={acao === 'reprovar'} rotuloOk={acao === 'aprovar' ? 'Aprovar' : 'Reprovar'}
-        texto={acao === 'aprovar' && sel ? (sel.status === 'aguardando_gestor' && (sel.estimativa.total > 6000 || sel.internacional) ? 'Seguirá para a diretoria (RN02).' : 'A viagem seguirá para reservas.') : undefined}
+        texto={acao === 'aprovar' && sel ? (sel.status === 'aguardando_gestor' && (exigeDiretoria(sel.estimativa.total, sel.internacional, politica)) ? 'Seguirá para a diretoria (RN02).' : 'A viagem seguirá para reservas.') : undefined}
         onCancelar={() => { setAcao(null); setErro('') }} onOk={concluir}>
         <div className="mt-3"><Field label={acao === 'reprovar' ? 'Justificativa (obrigatória)' : 'Comentário (opcional)'} erro={erro}>
           <textarea className={inputCls + ' h-20 py-2'} value={coment} onChange={(e) => setComent(e.target.value)} /></Field></div>

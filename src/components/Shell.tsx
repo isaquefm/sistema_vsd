@@ -3,9 +3,9 @@ import {
   Settings, Ticket, Wallet, X,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { dataBR } from '../domain/formato'
-import { MENU, ROTAS, ROTULOS, type ItemMenu } from '../domain/permissoes'
+import { MENU, podeAcessar, ROTAS, ROTULOS, type ItemMenu } from '../domain/permissoes'
 import { PERFIS } from '../domain/tipos'
 import { useStore, useUsuario } from '../store'
 import { Button, cn } from './ui'
@@ -101,7 +101,7 @@ export function Shell(): ReactNode {
         </header>
         <main className="p-4 md:p-8">
           <p className="mb-4 hidden text-xs text-muted md:block">Perfil atual: <strong>{PERFIS[u.perfil]}</strong> · {u.setor}</p>
-          <Outlet />
+          {podeAcessar(u.perfil, loc.pathname) ? <Outlet key={u.id} /> : <Navigate to="/" replace />}
           <footer className="mt-10 flex flex-wrap items-center gap-3 border-t border-linha pt-4 text-xs text-muted">
             Protótipo com dados simulados (localStorage).
             <Button variante="fantasma" className="h-8 px-2 text-xs" onClick={() => { reiniciar(); nav('/') }}><RotateCcw size={14} /> Reiniciar dados de demonstração</Button>

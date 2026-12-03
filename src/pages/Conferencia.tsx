@@ -21,19 +21,21 @@ export default function Conferencia() {
   const naoConferidas = sel.despesas.filter((x) => x.situacao === 'lancada').length
   const saldo = calcularSaldo(sel.adiantamentoLiberado, totalAceito(sel))
 
+  const limpar = () => { setGlosa(''); setJust(''); setErro('') }
   const agir = (acao: 'aceitar' | 'glosar' | 'devolver') => {
     if (!d) return
     const g = Number(glosa)
     if (acao === 'glosar' && (!g || g <= 0 || g > d.valor)) return setErro('Informe uma glosa entre R$ 0,01 e o valor da despesa.')
     if ((acao === 'glosar' || acao === 'devolver') && just.trim().length < 5) return setErro('A justificativa é obrigatória.')
     conferir(sel.id, d.id, acao, g, just)
-    setGlosa(''); setJust(''); setErro('')
+    setDsel(d.id)
+    limpar()
   }
 
   return (
     <>
       <PageHeader titulo="Conferência e acerto" sub="Confira despesa a despesa e conclua o acerto." />
-      <div className="mb-4 flex flex-wrap gap-2">{lista.map((v) => <button key={v.id} onClick={() => { setParams({ v: v.id }); setDsel(null) }} className={`num rounded-full border px-3 py-1.5 text-xs font-semibold ${v.id === sel.id ? 'border-teal-500 bg-teal-500 text-white' : 'border-[#C9D3DD] bg-white'}`}>{v.numero}</button>)}</div>
+      <div className="mb-4 flex flex-wrap gap-2">{lista.map((v) => <button key={v.id} onClick={() => { setParams({ v: v.id }); setDsel(null); limpar() }} className={`num rounded-full border px-3 py-1.5 text-xs font-semibold ${v.id === sel.id ? 'border-teal-500 bg-teal-500 text-white' : 'border-[#C9D3DD] bg-white'}`}>{v.numero}</button>)}</div>
       <div className="space-y-4">
         <TripHeader v={sel} viajante={nome} />
         {sel.status === 'prestacao_enviada' && <Card><p className="mb-3 text-sm">Prestação recebida. Inicie a conferência para analisar as despesas.</p><Button onClick={() => iniciarConferencia(sel.id)}>Iniciar conferência</Button></Card>}
@@ -42,7 +44,7 @@ export default function Conferencia() {
           <Card className="p-0">
             <ul className="divide-y divide-linha" aria-label="Despesas">
               {sel.despesas.map((x) => (
-                <li key={x.id}><button onClick={() => setDsel(x.id)} aria-current={d?.id === x.id} className={`w-full px-4 py-3 text-left hover:bg-ice-100 ${d?.id === x.id ? 'bg-ice-100' : ''}`}>
+                <li key={x.id}><button onClick={() => { setDsel(x.id); limpar() }} aria-current={d?.id === x.id} className={`w-full px-4 py-3 text-left hover:bg-ice-100 ${d?.id === x.id ? 'bg-ice-100' : ''}`}>
                   <p className="text-sm font-semibold">{x.categoria}</p><p className="num flex justify-between text-xs text-muted"><span>{brl(x.valor)}</span><span>{x.situacao === 'lancada' ? 'a conferir' : x.situacao}</span></p></button></li>
               ))}
             </ul>

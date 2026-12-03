@@ -12,6 +12,14 @@ export function exigeJustificativaUrgencia(trechos: Trecho[], hoje: string, pol:
   return a !== null && a < pol.antecedenciaAereo
 }
 
+/** Datas dos trechos: nada no passado e cada trecho não pode ser anterior ao anterior. */
+export function erroDatas(trechos: Trecho[], hoje: string): string | null {
+  const datas = trechos.map((t) => t.data).filter(Boolean)
+  if (datas.some((d) => d < hoje)) return 'Há trecho com data no passado.'
+  if (datas.some((d, i) => i > 0 && d < datas[i - 1])) return 'As datas dos trechos precisam estar em ordem.'
+  return null
+}
+
 /** RN02 – acima do limite ou internacional: gestor e depois diretor financeiro. */
 export function exigeDiretoria(total: number, internacional: boolean, pol: Politica = POLITICA): boolean {
   return total > pol.limiteGestor || internacional

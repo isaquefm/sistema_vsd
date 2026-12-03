@@ -2,7 +2,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { brl } from '../domain/formato'
-import { bloqueadoPorPrestacao, calcularEstimativa, exigeDiretoria, exigeJustificativaUrgencia, limiteAdiantamento, quemAprova, statusInicial, antecedenciaAerea } from '../domain/regras'
+import { bloqueadoPorPrestacao, erroDatas, calcularEstimativa, exigeDiretoria, exigeJustificativaUrgencia, limiteAdiantamento, quemAprova, statusInicial, antecedenciaAerea } from '../domain/regras'
 import type { Trecho, Transporte } from '../domain/tipos'
 import { useStore, useUsuario, type NovaViagem } from '../store'
 import { Alerta, Button, Card, EstimativaLinhas, Field, inputCls, PageHeader, Tag, TripSegmentCard } from '../components/ui'
@@ -33,12 +33,13 @@ export default function SolicitarViagem() {
   const fora = exigeDiretoria(est.total, f.internacional, politica)
   useEffect(() => { if (f.adiantamento > limite) setF((x) => ({ ...x, adiantamento: limite })) }, [limite, f.adiantamento])
 
-  const set = <K extends keyof NovaViagem>(k: K, v: NovaViagem[K]) => setF((x) => ({ ...x, [k]: v }))
+  const set = <K extends keyof NovaViagem>(k: K, v: NovaViagem[K]) => { setSalvo(false); setF((x) => ({ ...x, [k]: v })) }
   const setT = (i: number, p: Partial<Trecho>) => set('trechos', f.trechos.map((t, j) => (j === i ? { ...t, ...p } : t)))
 
+  const datas = erroDatas(f.trechos, hoje)
   const err = {
     dados: !f.projetoId || f.motivo.trim().length < 5,
-    trechos: f.trechos.some((t) => !t.origem || !t.destino || !t.data),
+    trechos: f.trechos.some((t) => !t.origem || !t.destino || !t.data) || !!datas,
     urgencia: urgencia && just.trim().length < 5,
   }
   const bloqueado = bloqueios.length > 0 || 'bloqueado' in destino
@@ -95,7 +96,7 @@ export default function SolicitarViagem() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Field label="Origem" erro={tentou && !t.origem ? 'Obrigatório' : undefined}><input className={inputCls} value={t.origem} onChange={(e) => setT(i, { origem: e.target.value })} /></Field>
                     <Field label="Destino" erro={tentou && !t.destino ? 'Obrigatório' : undefined}><input className={inputCls} value={t.destino} onChange={(e) => setT(i, { destino: e.target.value })} /></Field>
-                    <Field label="Data" erro={tentou && !t.data ? 'Obrigatório' : undefined}><input type="date" className={inputCls} value={t.data} onChange={(e) => setT(i, { data: e.target.value })} /></Field>
+                    <Field label="Data" erro={tentou && !t.data ? 'Obrigatório' : undefined}><input type="date" min={hoje} className={inputCls} value={t.data} onChange={(e) => setT(i, { data: e.target.value })} /></Field>
                     <Field label="Transporte"><select className={inputCls} value={t.transporte} onChange={(e) => setT(i, { transporte: e.target.value as Transporte })}>
                       <option value="aereo">Aéreo</option><option value="rodoviario">Rodoviário</option><option value="carro">Carro próprio (km)</option></select></Field>
                   </div>
@@ -103,6 +104,7 @@ export default function SolicitarViagem() {
                 </TripSegmentCard>
               ))}
               <Button variante="secundario" onClick={() => set('trechos', [...f.trechos, vazio(f.trechos.length + 1)])}><Plus size={16} /> Adicionar trecho</Button>
+              {datas && <Alerta tom="reprovado">{datas}</Alerta>}
               {urgencia && (
                 <Alerta tom="pendente" titulo={`Urgência (RN01): aéreo com ${antec} dia(s) de antecedência`}>
                   São exigidos {politica.antecedenciaAereo} dias. Justifique a urgência para enviar.
@@ -114,7 +116,7 @@ export default function SolicitarViagem() {
           {passo === 2 && (
             <Card titulo="Hospedagem e necessidades">
               <div className="space-y-4">
-                <Field label="Noites de hospedagem"><input type="number" min={0} className={inputCls} value={f.noites} onChange={(e) => set('noites', Math.max(0, Number(e.target.value)))} /></Field>
+                <Field label="Noites de hospedagem"><input type="number" min={0} className={inputCls} value={f.noites} onChange={(e) => set('noites', Math.max(0, Math.floor(Number(e.target.value))))} /></Field>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={f.comAlimentacao} onChange={(e) => set('comAlimentacao', e.target.checked)} /> Alimentação</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={f.comTransporteLocal} onChange={(e) => set('comTransporteLocal', e.target.checked)} /> Transporte local</label>
                 <Field label="Adiantamento (R$)" dica={`Máximo ${brl(limite)} = 80% de alimentação + transporte local (RN04).`}>

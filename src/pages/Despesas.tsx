@@ -10,6 +10,11 @@ import { Alerta, Button, Card, DeadlineProgress, EmptyState, ExpenseTable, Field
 const CATS: Categoria[] = ['Passagem aérea', 'Hospedagem', 'Alimentação', 'Transporte local', 'Outros']
 
 export default function Despesas() {
+  const [p] = useSearchParams()
+  return <Prestacao key={p.get('v') ?? ''} />
+}
+
+function Prestacao() {
   const u = useUsuario()!
   const { viagens, hoje, politica, lancarDespesa, removerDespesa, anexarComprovante, enviarPrestacao } = useStore()
   const [params, setParams] = useSearchParams()
@@ -28,7 +33,9 @@ export default function Despesas() {
   const usados = sel.dataRetorno ? diasUteisApos(sel.dataRetorno, hoje) : 0
   const faltam = despesasSemComprovante(sel).length
 
+  const dataInvalida = !data || data > hoje
   const lancar = () => {
+    if (dataInvalida) return setErro('Informe a data da despesa (não pode ser futura).')
     const v = Number(valor)
     if (!v || v <= 0) return setErro('Informe um valor maior que zero.')
     if (!desc.trim()) return setErro('Descreva a despesa.')
@@ -37,6 +44,7 @@ export default function Despesas() {
     setValor(''); setDesc(''); setArq(null); setErro('')
   }
   const lancarKm = () => {
+    if (dataInvalida) return setErro('Informe a data da despesa (não pode ser futura).')
     const k = Number(km)
     if (!k || k <= 0) return setErro('Informe os quilômetros.')
     lancarDespesa(sel.id, { categoria: 'Quilometragem', data, valor: calcularKm(k, politica), km: k, descricao: `Quilometragem ${k} km × ${brl(politica.valorKm)}` })
@@ -58,7 +66,7 @@ export default function Despesas() {
                 <Card titulo="Lançar despesa">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Field label="Categoria"><select className={inputCls} value={cat} onChange={(e) => setCat(e.target.value as Categoria)}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>
-                    <Field label="Data"><input type="date" className={inputCls} value={data} onChange={(e) => setData(e.target.value)} /></Field>
+                    <Field label="Data"><input type="date" max={hoje} className={inputCls} value={data} onChange={(e) => setData(e.target.value)} /></Field>
                     <Field label="Valor (R$)"><input type="number" min={0} step="0.01" className={inputCls + ' num'} value={valor} onChange={(e) => setValor(e.target.value)} /></Field>
                     <Field label="Descrição"><input className={inputCls} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
                   </div>

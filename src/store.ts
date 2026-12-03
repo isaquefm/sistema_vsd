@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { somaDias } from './domain/formato'
 import { POLITICA, type Politica } from './domain/politica'
 import {
-  calcularEstimativa, calcularKm, calcularSaldo, limiteAdiantamento, podeEnviarPrestacao, proximoStatusAposGestor,
+  bloqueadoPorPrestacao, calcularEstimativa, calcularKm, calcularSaldo, limiteAdiantamento, podeEnviarPrestacao, proximoStatusAposGestor,
   statusInicial, totalAceito,
 } from './domain/regras'
 import { AUDITORIA_SEED, CATEGORIAS, HOJE_DEMO, NOTIFICACOES_SEED, PROJETOS, SETORES, USUARIOS, VIAGENS_SEED } from './domain/seed'
@@ -68,11 +68,12 @@ const inicial = () => ({
 
 let uid = 0
 const novoId = (p: string) => `${p}${Date.now().toString(36)}${uid++}`
-const agora = () => new Date().toISOString().slice(0, 16)
 
 export const useStore = create<Estado>()(
   persist(
     (set, get) => {
+      // data da demonstração + hora local do aparelho
+      const agora = () => `${get().hoje}T${new Date().toTimeString().slice(0, 5)}`
       const quem = () => get().usuarios.find((u) => u.id === get().usuarioId)!
       const notif = (para: string, texto: string, v: Viagem, rota: string): Notificacao => ({ id: novoId('n'), para, texto: `${v.numero}: ${texto}`, viagemId: v.id, rota, quando: agora(), lida: false })
       /** Atualiza a viagem, grava histórico, auditoria e notificações. */
@@ -98,12 +99,13 @@ export const useStore = create<Estado>()(
           const seq = get().seq
           const d = statusInicial(u.perfil)
           if ('bloqueado' in d) throw new Error(d.bloqueado)
-          const estimativa = calcularEstimativa(n)
+          if (bloqueadoPorPrestacao(get().viagens, u.id, get().hoje, get().politica).length) throw new Error('RN05: há prestação de contas vencida.')
+          const estimativa = calcularEstimativa(n, get().politica)
           const id = `v${seq}`
           const v: Viagem = {
             id, numero: `VG-2026-${String(seq).padStart(5, '0')}`, viajanteId: u.id, projetoId: n.projetoId, motivo: n.motivo, internacional: n.internacional,
             trechos: n.trechos, noites: n.noites, comAlimentacao: n.comAlimentacao, comTransporteLocal: n.comTransporteLocal, estimativa,
-            adiantamentoSolicitado: Math.min(n.adiantamento, limiteAdiantamento(estimativa)), adiantamentoLiberado: 0,
+            adiantamentoSolicitado: Math.min(n.adiantamento, limiteAdiantamento(estimativa, get().politica)), adiantamentoLiberado: 0,
             justificativaUrgencia: n.justificativaUrgencia, status: d.status, reservas: [], despesas: [], criadaEm: agora(),
             historico: [{ quando: agora(), quem: u.nome, perfil: PERFIS[u.perfil], decisao: 'Solicitação enviada', comentario: n.justificativaUrgencia ? `Urgência: ${n.justificativaUrgencia}` : undefined }],
           }
@@ -119,6 +121,8 @@ export const useStore = create<Estado>()(
           const v = get().viagens.find((x) => x.id === id)!
           const u = quem()
           if (v.viajanteId === u.id) throw new Error('RN03: o viajante não aprova a própria viagem.')
+          const alcada = v.status === 'aguardando_gestor' ? 'GES' : v.status === 'aguardando_diretoria' ? 'DFI' : null
+          if (!alcada || u.perfil !== alcada) throw new Error('Esta viagem não está aguardando a sua aprovação.')
           if (!aprovar) {
             mudar(id, () => ({ status: 'cancelada' }), 'Reprovada', comentario, [{ para: v.viajanteId, texto: `foi reprovada (${comentario})`, rota: `/viagens/${id}` }])
             return

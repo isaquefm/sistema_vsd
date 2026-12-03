@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bloqueadoPorPrestacao, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
+  bloqueadoPorPrestacao, erroDatas, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
   exigeJustificativaUrgencia, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
+import { podeAcessar } from './permissoes'
 import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, TRANSICOES } from './status'
 import type { Despesa, Trecho, Viagem } from './tipos'
 
@@ -68,4 +69,19 @@ describe('Máquina de estados', () => {
     expect(resultadoConferencia(150, true)).toBe('devolvida')
   })
   it('devolvida só volta para prestação enviada', () => expect(TRANSICOES.devolvida).toEqual(['prestacao_enviada']))
+})
+
+describe('Datas e acesso por perfil', () => {
+  it('recusa trecho no passado ou fora de ordem', () => {
+    expect(erroDatas([trecho('2026-12-09')], '2026-12-10')).toMatch(/passado/)
+    expect(erroDatas([trecho('2026-12-20'), trecho('2026-12-18')], '2026-12-10')).toMatch(/ordem/)
+    expect(erroDatas([trecho('2026-12-18'), trecho('2026-12-18')], '2026-12-10')).toBeNull()
+  })
+  it('bloqueia telas fora do perfil', () => {
+    expect(podeAcessar('VIA', '/admin')).toBe(false)
+    expect(podeAcessar('VIA', '/conferencia')).toBe(false)
+    expect(podeAcessar('FIN', '/viagens/nova')).toBe(false)
+    expect(podeAcessar('GES', '/despesas')).toBe(true)
+    expect(podeAcessar('ADM', '/admin')).toBe(true)
+  })
 })

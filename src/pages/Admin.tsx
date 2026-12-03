@@ -28,6 +28,7 @@ function Usuarios() {
   const [q, setQ] = useState('')
   const [fp, setFp] = useState('')
   const [ed, setEd] = useState<Usuario | null>(null)
+  const duplicado = !!ed && usuarios.some((u) => u.id !== ed.id && u.email.trim().toLowerCase() === ed.email.trim().toLowerCase())
   const lista = usuarios.filter((u) => u.nome.toLowerCase().includes(q.toLowerCase()) && (!fp || u.perfil === fp))
   return (
     <>
@@ -47,7 +48,8 @@ function Usuarios() {
           <Field label="Setor"><select className={inputCls} value={ed.setor} onChange={(e) => setEd({ ...ed, setor: e.target.value })}>{setores.map((s) => <option key={s.id}>{s.nome}</option>)}</select></Field>
           <Field label="Gestor direto"><select className={inputCls} value={ed.gestorId ?? ''} onChange={(e) => setEd({ ...ed, gestorId: e.target.value || undefined })}><option value="">—</option>{usuarios.filter((x) => x.perfil === 'GES').map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}</select></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ed.ativo} onChange={(e) => setEd({ ...ed, ativo: e.target.checked })} /> Ativo</label>
-          <Button disabled={!ed.nome || !ed.email} onClick={() => { salvarUsuario(ed); setEd(null) }}>Salvar</Button>
+          {duplicado && <Alerta tom="reprovado">Já existe um usuário com este e-mail.</Alerta>}
+          <Button disabled={!ed.nome.trim() || !ed.email.trim() || duplicado} onClick={() => { salvarUsuario(ed); setEd(null) }}>Salvar</Button>
         </div>}
       </Drawer>
     </>

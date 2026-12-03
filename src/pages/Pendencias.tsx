@@ -8,11 +8,11 @@ import { Plus } from 'lucide-react'
 
 export default function Pendencias() {
   const u = useUsuario()!
-  const { viagens, hoje, usuarios } = useStore()
+  const { viagens, hoje, usuarios, politica } = useStore()
   const nav = useNavigate()
   const itens = pendenciasDe(u, viagens, hoje)
   const contagem = (Object.keys(TIPO_ROTULO) as TipoPend[]).map((t) => [t, itens.filter((i) => i.tipo === t).length] as const).filter(([, n]) => n > 0)
-  const bloqueio = bloqueadoPorPrestacao(viagens, u.id, hoje)
+  const bloqueio = bloqueadoPorPrestacao(viagens, u.id, hoje, politica)
   return (
     <>
       <PageHeader titulo="Minhas pendências" sub={`Olá, ${u.nome.split(' ')[0]}. ${itens.length ? `Você tem ${itens.length} item(ns) para tratar.` : 'Tudo em dia.'}`}
