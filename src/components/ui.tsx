@@ -1,7 +1,9 @@
 import {
   AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, Clock, FileText, Plane, Trash2, X, XCircle,
 } from 'lucide-react'
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { lerAnexo } from '../anexos'
+import { AnexarComprovante, type Anexo } from './Comprovante'
 import { brl, dataBR, dataHoraBR, diffDias } from '../domain/formato'
 import { calcularSaldo, totalAceito, totalGlosado, totalLancado } from '../domain/regras'
 import { ORDEM, STATUS_INFO, type Tom } from '../domain/status'
@@ -254,18 +256,33 @@ export function FinancialSummary({ v }: { v: Viagem }) {
   )
 }
 
-export function ReceiptViewer({ nome }: { nome?: string }) {
+export function ReceiptViewer({ nome, anexoId }: { nome?: string; anexoId?: string }) {
+  const [arq, setArq] = useState<{ id: string; url: string; imagem: boolean } | null>(null)
+  useEffect(() => {
+    if (!anexoId) return
+    let url = ''
+    let ativo = true
+    lerAnexo(anexoId).then((b) => {
+      if (!b || !ativo) return
+      url = URL.createObjectURL(b)
+      setArq({ id: anexoId, url, imagem: b.type.startsWith('image/') })
+    }).catch(() => {})
+    return () => { ativo = false; if (url) URL.revokeObjectURL(url) }
+  }, [anexoId])
+  const atual = arq && arq.id === anexoId ? arq : null
   if (!nome) return <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-[#C9D3DD] bg-canvas text-sm text-muted">Sem comprovante anexado</div>
+  if (atual?.imagem) return <a href={atual.url} target="_blank" rel="noreferrer"><img src={atual.url} alt={`Comprovante ${nome}`} className="max-h-80 w-full rounded-lg border border-linha bg-canvas object-contain" /></a>
   return (
     <div className="flex h-40 flex-col items-center justify-center gap-2 rounded-lg border border-linha bg-canvas">
       <FileText size={36} className="text-teal-700" aria-hidden />
       <p className="text-sm font-medium">{nome}</p>
-      <p className="text-xs text-muted">Pré-visualização simulada</p>
+      {atual ? <a className="text-xs font-semibold text-teal-700 underline" href={atual.url} target="_blank" rel="noreferrer">Abrir PDF</a>
+        : <p className="text-xs text-muted">Arquivo não disponível neste aparelho</p>}
     </div>
   )
 }
 
-export function ExpenseTable({ despesas, onRemover, onAnexar }: { despesas: Despesa[]; onRemover?: (id: string) => void; onAnexar?: (id: string, nome: string) => void }) {
+export function ExpenseTable({ despesas, onRemover, onAnexar }: { despesas: Despesa[]; onRemover?: (id: string) => void; onAnexar?: (id: string, anexo: Anexo) => void }) {
   if (!despesas.length) return <p className="py-6 text-center text-sm text-muted">Nenhum lançamento ainda.</p>
   return (
     <div className="overflow-x-auto">
@@ -283,10 +300,7 @@ export function ExpenseTable({ despesas, onRemover, onAnexar }: { despesas: Desp
               <td data-l="Valor" className="num px-3 text-right">{brl(d.valor)}</td>
               <td data-l="Comprovante" className="px-3">
                 {d.categoria === 'Quilometragem' ? <Tag tom="cancelado">Calculado</Tag> : d.comprovante ? <Tag tom="ok">✓ {d.comprovante}</Tag> : onAnexar ? (
-                  <label className="cursor-pointer rounded-lg border border-[#E2B4B4] px-2 py-1 text-xs font-semibold text-[#A33B3B] hover:bg-[#F8E5E5]">
-                    Anexar comprovante
-                    <input type="file" className="sr-only" onChange={(e) => e.target.files?.[0] && onAnexar(d.id, e.target.files[0].name)} />
-                  </label>
+                  <AnexarComprovante onAnexo={(a) => onAnexar(d.id, a)} />
                 ) : <Tag tom="reprovado">Pendente</Tag>}
               </td>
               <td data-l="" className="px-3 text-right">{onRemover && d.situacao !== 'aceita' && <button aria-label="Remover lançamento" onClick={() => onRemover(d.id)} className="rounded-lg p-2 text-[#A33B3B] hover:bg-[#F8E5E5]"><Trash2 size={16} /></button>}</td>

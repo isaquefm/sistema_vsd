@@ -22,7 +22,7 @@ export type Categoria = 'Passagem aérea' | 'Hospedagem' | 'Alimentação' | 'Tr
 export type SituacaoDespesa = 'lancada' | 'aceita' | 'glosada' | 'devolvida'
 export interface Despesa {
   id: string; categoria: Categoria; data: string; valor: number; descricao: string
-  comprovante?: string; km?: number; situacao: SituacaoDespesa; aceito: number; glosa: number; justificativa?: string
+  comprovante?: string; anexoId?: string; km?: number; situacao: SituacaoDespesa; aceito: number; glosa: number; justificativa?: string
 }
 
 export interface Evento { quando: string; quem: string; perfil: string; decisao: string; comentario?: string }

@@ -48,7 +48,7 @@ export default function Conferencia() {
             </ul>
           </Card>
           <Card titulo="Comprovante e detalhe">
-            {d && <><ReceiptViewer nome={d.comprovante} />
+            {d && <><ReceiptViewer nome={d.comprovante} anexoId={d.anexoId} />
               <dl className="mt-3 space-y-1 text-sm"><div className="flex justify-between"><dt className="text-muted">Data</dt><dd className="num">{dataBR(d.data)}</dd></div>
                 <div className="flex justify-between"><dt className="text-muted">Descrição</dt><dd>{d.descricao}</dd></div>
                 {d.km && <div className="flex justify-between"><dt className="text-muted">Quilometragem</dt><dd className="num">{d.km} km</dd></div>}</dl></>}

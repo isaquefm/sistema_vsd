@@ -43,7 +43,7 @@ interface Estado {
   iniciarViagem: (id: string) => void
   registrarRetorno: (id: string) => void
   lancarDespesa: (id: string, d: Omit<Despesa, 'id' | 'situacao' | 'aceito' | 'glosa'>) => void
-  anexarComprovante: (id: string, despesaId: string, arquivo: string) => void
+  anexarComprovante: (id: string, despesaId: string, anexo: { comprovante: string; anexoId: string }) => void
   removerDespesa: (id: string, despesaId: string) => void
   enviarPrestacao: (id: string) => void
   iniciarConferencia: (id: string) => void
@@ -162,7 +162,7 @@ export const useStore = create<Estado>()(
             [{ para: v.viajanteId, texto: 'prestação de contas em até 5 dias úteis', rota: `/despesas?v=${id}` }], false)
         },
         lancarDespesa: (id, d) => mudar(id, (v) => ({ despesas: [...v.despesas, { ...d, id: novoId('d'), situacao: 'lancada', aceito: 0, glosa: 0 }] }), `Despesa lançada: ${d.categoria}`, undefined, [], false),
-        anexarComprovante: (id, despesaId, arquivo) => mudar(id, (v) => ({ despesas: v.despesas.map((x) => (x.id === despesaId ? { ...x, comprovante: arquivo } : x)) }), 'Comprovante anexado', undefined, [], false),
+        anexarComprovante: (id, despesaId, anexo) => mudar(id, (v) => ({ despesas: v.despesas.map((x) => (x.id === despesaId ? { ...x, ...anexo } : x)) }), 'Comprovante anexado', undefined, [], false),
         removerDespesa: (id, despesaId) => mudar(id, (v) => ({ despesas: v.despesas.filter((x) => x.id !== despesaId) }), 'Despesa removida', undefined, [], false),
         enviarPrestacao: (id) => {
           const v = get().viagens.find((x) => x.id === id)!
@@ -177,7 +177,7 @@ export const useStore = create<Estado>()(
               if (d.id !== despesaId) return d
               if (acao === 'aceitar') return { ...d, situacao: 'aceita' as const, aceito: d.valor, glosa: 0, justificativa: undefined }
               if (acao === 'glosar') return { ...d, situacao: 'glosada' as const, aceito: Math.max(0, d.valor - glosa), glosa, justificativa }
-              return { ...d, situacao: 'devolvida' as const, aceito: 0, glosa: 0, comprovante: undefined, justificativa }
+              return { ...d, situacao: 'devolvida' as const, aceito: 0, glosa: 0, comprovante: undefined, anexoId: undefined, justificativa }
             }),
           }), acao === 'aceitar' ? 'Despesa aceita' : acao === 'glosar' ? `Despesa glosada (R$ ${glosa.toFixed(2)})` : 'Despesa devolvida ao viajante', justificativa),
         concluirConferencia: (id) => {

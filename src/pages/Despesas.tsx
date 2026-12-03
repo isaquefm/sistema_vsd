@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AnexarComprovante, type Anexo } from '../components/Comprovante'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { brl } from '../domain/formato'
 import { calcularKm, diasUteisApos, podeEnviarPrestacao, despesasSemComprovante } from '../domain/regras'
@@ -19,7 +20,7 @@ export default function Despesas() {
   const [data, setData] = useState(hoje)
   const [valor, setValor] = useState('')
   const [desc, setDesc] = useState('')
-  const [arq, setArq] = useState('')
+  const [arq, setArq] = useState<Anexo | null>(null)
   const [km, setKm] = useState('')
   const [erro, setErro] = useState('')
   if (!sel) return (<><PageHeader titulo="Prestação de contas" /><EmptyState titulo="Nada pendente" texto="Quando você registrar o retorno de uma viagem, a prestação aparece aqui." /></>)
@@ -32,8 +33,8 @@ export default function Despesas() {
     if (!v || v <= 0) return setErro('Informe um valor maior que zero.')
     if (!desc.trim()) return setErro('Descreva a despesa.')
     if (!arq) return setErro('Anexe o comprovante (obrigatório).')
-    lancarDespesa(sel.id, { categoria: cat, data, valor: v, descricao: desc, comprovante: arq })
-    setValor(''); setDesc(''); setArq(''); setErro('')
+    lancarDespesa(sel.id, { categoria: cat, data, valor: v, descricao: desc.trim(), ...arq })
+    setValor(''); setDesc(''); setArq(null); setErro('')
   }
   const lancarKm = () => {
     const k = Number(km)
@@ -62,9 +63,8 @@ export default function Despesas() {
                     <Field label="Descrição"><input className={inputCls} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <label className="cursor-pointer rounded-lg border border-[#C9D3DD] px-3 py-2 text-sm font-semibold hover:bg-ice-100">{arq ? `✓ ${arq}` : 'Anexar comprovante'}
-                      <input type="file" className="sr-only" onChange={(e) => setArq(e.target.files?.[0]?.name ?? '')} /></label>
-                    {arq && <button className="text-xs text-[#A33B3B] underline" onClick={() => setArq('')}>Remover</button>}
+                    <AnexarComprovante onAnexo={setArq} />
+                    {arq && <span className="text-sm">✓ {arq.comprovante} <button className="ml-1 text-xs text-[#A33B3B] underline" onClick={() => setArq(null)}>Remover</button></span>}
                     <Button onClick={lancar}>Lançar despesa</Button>
                   </div>
                   {erro && <p className="mt-2 text-sm font-medium text-[#A33B3B]" role="alert">{erro}</p>}
