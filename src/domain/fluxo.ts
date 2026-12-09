@@ -3,10 +3,11 @@
  * e devolve a viagem nova + avisos. Funções puras, usadas pelo servidor (checagem de perfil
  * e de regras no back-end) e pelos testes. Toda operação grava um evento no histórico.
  */
+import { dataBR } from './formato'
 import { podeCancelarViagem, podeSolicitar } from './permissoes'
 import type { Politica } from './politica'
 import {
-  aplicarGlosasAutomaticas, bloqueadoPorPrestacao, erroDatas, calcularEstimativa, calcularSaldo, decidirDespesa, exigeComprovante,
+  aplicarGlosasAutomaticas, bloqueadoPorPrestacao, dataIda, dataVolta, erroDataDespesa, erroDatas, calcularEstimativa, calcularSaldo, decidirDespesa, exigeComprovante,
   exigeJustificativaUrgencia, limiteAdiantamento, podeDevolverParaAjuste, podeEnviarPrestacao, proximoStatusAposGestor,
   statusInicial, totalAceito, type AcaoConferencia,
 } from './regras'
@@ -163,11 +164,15 @@ export function liberarAdiantamento(v: Viagem, c: Ctx): Resultado {
 
 export function iniciarViagem(v: Viagem, c: Ctx): Resultado {
   dono(v, c)
+  emStatus(v, 'reservas_emitidas')
+  exigir(c.hoje >= dataIda(v), `A viagem só pode ser iniciada a partir da data de ida (${dataBR(dataIda(v))}).`, 409)
   return mudar(v, c, { status: 'em_viagem' }, 'Viagem iniciada', undefined, [], false)
 }
 
 export function registrarRetorno(v: Viagem, c: Ctx): Resultado {
   dono(v, c)
+  emStatus(v, 'em_viagem')
+  exigir(c.hoje >= dataVolta(v), `O retorno só pode ser registrado a partir da data de volta (${dataBR(dataVolta(v))}).`, 409)
   return mudar(v, c, { status: 'aguardando_prestacao', dataRetorno: c.hoje }, 'Retorno registrado', undefined,
     [{ para: v.viajanteId, texto: `prestação de contas em até ${c.politica.prazoPrestacaoDiasUteis} dias úteis`, rota: `/despesas?v=${v.id}` }], false)
 }
@@ -177,7 +182,8 @@ const prestacaoAberta = (v: Viagem, c: Ctx) => { dono(v, c); emStatus(v, 'aguard
 export function lancarDespesa(v: Viagem, c: Ctx, d: NovaDespesa): Resultado {
   prestacaoAberta(v, c)
   exigir(d.valor > 0, 'Informe um valor maior que zero.')
-  exigir(!!d.data, 'Informe a data da despesa.')
+  const erroData = erroDataDespesa(d.data, v, c.hoje, c.politica)
+  exigir(!erroData, erroData ?? '')
   exigir(!exigeComprovante(d.categoria, c.categorias) || !!d.comprovante, `Critério 6: ${d.categoria} exige comprovante.`)
   const despesa: Despesa = { ...d, id: c.novoId('d'), situacao: 'lancada', aceito: 0, glosa: 0 }
   return mudar(v, c, { despesas: comLimites([...v.despesas, despesa], c) }, `Despesa lançada: ${d.categoria}`, undefined, [], false)

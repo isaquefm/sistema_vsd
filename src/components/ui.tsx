@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { brl, dataBR, dataHoraBR, diffDias } from '../domain/formato'
-import { filtrarHistorico, resumoAcerto } from '../domain/regras'
+import { filtrarHistorico, foraDoPeriodo, resumoAcerto } from '../domain/regras'
 import { ORDEM, STATUS_INFO, type Tom } from '../domain/status'
 import type { Despesa, Estimativa, Evento, Status, Trecho, Viagem } from '../domain/tipos'
 
@@ -247,12 +247,13 @@ export function FinancialSummary({ v }: { v: Viagem }) {
       <dl className="space-y-1.5 text-sm">
         <div className="flex justify-between"><dt>Adiantamento</dt><dd className="num">{brl(r.adiantamento)}</dd></div>
         <div className="flex justify-between"><dt>Total lançado (reembolsável)</dt><dd className="num">{brl(r.lancadoReembolsavel)}</dd></div>
-        <div className="flex justify-between"><dt>Aprovado</dt><dd className="num">{brl(r.aprovado)}</dd></div>
-        <div className="flex justify-between"><dt>Glosado</dt><dd className="num">{brl(r.glosado)}</dd></div>
+        <div className="flex justify-between"><dt>{r.provisorio ? 'Aprovado (previsto)' : 'Aprovado'}</dt><dd className="num">{brl(r.aprovado)}</dd></div>
+        <div className="flex justify-between"><dt>{r.provisorio ? 'Glosado (previsto)' : 'Glosado'}</dt><dd className="num">{brl(r.glosado)}</dd></div>
         {r.pessoal > 0 && <div className="flex justify-between border-t border-linha pt-1.5 text-muted"><dt>Despesas pessoais (não reembolsáveis)</dt><dd className="num">{brl(r.pessoal)}</dd></div>}
       </dl>
-      <p className="mt-3 text-xs font-medium text-muted">{saldo > 0 ? 'Saldo a devolver pelo viajante' : saldo < 0 ? 'Saldo a reembolsar pela empresa' : 'Sem saldo'}</p>
+      <p className="mt-3 text-xs font-medium text-muted">{saldo > 0 ? 'Saldo a devolver pelo viajante' : saldo < 0 ? 'Saldo a reembolsar pela empresa' : 'Sem saldo'}{r.provisorio && ' (previsto)'}</p>
       <p className={cn('num text-[32px] leading-10 font-bold', saldo < 0 ? 'text-ok' : 'text-navy-900')}>{brl(Math.abs(saldo))}</p>
+      {r.provisorio && <p className="mt-1 text-xs text-muted">Previsto com as glosas automáticas; o valor final sai na conferência do financeiro.</p>}
     </div>
   )
 }
@@ -286,7 +287,7 @@ export function ReceiptViewer({ nome }: { nome?: string }) {
   )
 }
 
-export function ExpenseTable({ despesas, isento = (d) => d.categoria === 'Quilometragem', onRemover, onAnexar }: { despesas: Despesa[]; isento?: (d: Despesa) => boolean; onRemover?: (id: string) => void; onAnexar?: (id: string, arquivo: File) => void }) {
+export function ExpenseTable({ despesas, viagem, isento = (d) => d.categoria === 'Quilometragem', onRemover, onAnexar }: { despesas: Despesa[]; viagem?: Pick<Viagem, 'trechos'>; isento?: (d: Despesa) => boolean; onRemover?: (id: string) => void; onAnexar?: (id: string, arquivo: File) => void }) {
   if (!despesas.length) return <p className="py-6 text-center text-sm text-muted">Nenhum lançamento ainda.</p>
   return (
     <div className="overflow-x-auto">
@@ -297,7 +298,7 @@ export function ExpenseTable({ despesas, isento = (d) => d.categoria === 'Quilom
         <tbody>
           {despesas.map((d) => (
             <tr key={d.id} className="h-14 border-b border-linha">
-              <td data-l="Data" className="num px-3">{dataBR(d.data)}</td>
+              <td data-l="Data" className="num px-3">{dataBR(d.data)}{viagem && foraDoPeriodo(d.data, viagem) && <span className="block"><Tag tom="pendente">Fora do período</Tag></span>}</td>
               <td data-l="Categoria" className="px-3">{d.categoria}</td>
               <td data-l="Descrição" className="px-3">{d.descricao}{d.km ? <span className="num text-xs text-muted"> ({d.km} km)</span> : null}
                 {d.situacao === 'devolvida' && d.justificativa && <span className="block text-xs text-[#A33B3B]">Devolvida: {d.justificativa}</span>}

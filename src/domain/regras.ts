@@ -1,4 +1,4 @@
-import { diffDias, somaDias } from './formato'
+import { dataBR, diffDias, somaDias, somaDiasUteis } from './formato'
 import { POLITICA, type Politica } from './politica'
 import type { Categoria, CategoriaCfg, Despesa, Estimativa, Evento, Perfil, Projeto, Status, Trecho, Viagem } from './tipos'
 
@@ -18,6 +18,36 @@ export function erroDatas(trechos: Trecho[], hoje: string): string | null {
   if (datas.some((d) => d < hoje)) return 'Há trecho com data no passado.'
   if (datas.some((d, i) => i > 0 && d < datas[i - 1])) return 'As datas dos trechos precisam estar em ordem.'
   return null
+}
+
+/** Ida e volta da viagem: data do primeiro e do último trecho. */
+export const dataIda = (v: Pick<Viagem, 'trechos'>) => v.trechos[0]?.data ?? ''
+export const dataVolta = (v: Pick<Viagem, 'trechos'>) => v.trechos[v.trechos.length - 1]?.data ?? ''
+
+/** Noites de hospedagem pelas datas (ida até volta). Só um trecho: não há como saber (null). */
+export function noitesDaViagem(trechos: Trecho[]): number | null {
+  const datas = trechos.map((t) => t.data).filter(Boolean)
+  if (trechos.length < 2 || datas.length < trechos.length) return null
+  return Math.max(0, diffDias(datas[0], datas[datas.length - 1]))
+}
+
+/** Data de despesa: não pode ser futura nem sair do período da viagem (com a folga da política). */
+export function erroDataDespesa(data: string, v: Pick<Viagem, 'trechos'>, hoje: string, pol: Politica = POLITICA): string | null {
+  if (!data) return 'Informe a data da despesa.'
+  if (data > hoje) return 'A data da despesa não pode ser futura.'
+  const de = somaDias(dataIda(v), -pol.folgaDespesaDias)
+  const ate = somaDias(dataVolta(v), pol.folgaDespesaDias)
+  if (data < de || data > ate) return `Data fora do período da viagem (aceitas de ${dataBR(de)} a ${dataBR(ate)}).`
+  return null
+}
+/** Despesa na folga (antes da ida ou depois da volta): aceita, mas sinalizada ao financeiro. */
+export const foraDoPeriodo = (data: string, v: Pick<Viagem, 'trechos'>) => data < dataIda(v) || data > dataVolta(v)
+
+/** Prazo do aprovador: conta da entrada na alçada atual (último evento do histórico), em dias úteis. */
+export function prazoAprovacao(v: Pick<Viagem, 'historico'>, hoje: string, pol: Politica = POLITICA) {
+  const entrada = (v.historico[v.historico.length - 1]?.quando ?? hoje).slice(0, 10)
+  const limite = somaDiasUteis(entrada, pol.prazoAprovacaoDiasUteis)
+  return { entrada, limite, aguardando: Math.max(0, diffDias(entrada, hoje)), atrasada: hoje > limite, venceHoje: hoje === limite }
 }
 
 /** RN02 – acima do limite ou internacional: gestor e depois diretor financeiro. */
@@ -143,15 +173,19 @@ export function aplicarGlosasAutomaticas(despesas: Despesa[], categorias: Catego
     ehPessoal(d) ? { ...d, glosaAutomatica: d.valor, justificativa: d.justificativa ?? JUSTIFICATIVA_PESSOAL } : d)
 }
 
-/** RN10 + despesas pessoais: totais do acerto, com as pessoais separadas. */
+/**
+ * RN10 + despesas pessoais: totais do acerto, com as pessoais separadas. Despesa ainda não conferida entra
+ * pela mesma conta da conferência (aceita com a glosa automática), e o resumo fica marcado como provisório.
+ */
 export function resumoAcerto(v: Pick<Viagem, 'adiantamentoLiberado' | 'despesas'>) {
-  const reemb = v.despesas.filter((d) => !ehPessoal(d))
+  const projetar = (d: Despesa) => (d.situacao === 'lancada' ? decidirDespesa(d, 'aceitar', 0, '') : d)
+  const reemb = v.despesas.filter((d) => !ehPessoal(d)).map(projetar)
   const soma = (ds: Despesa[], f: (d: Despesa) => number) => Math.round(ds.reduce((s, d) => s + f(d), 0) * 100) / 100
   const aprovado = soma(reemb, (d) => d.aceito)
   return {
     adiantamento: v.adiantamentoLiberado, lancadoReembolsavel: soma(reemb, (d) => d.valor), aprovado,
     glosado: soma(reemb, (d) => d.glosa), pessoal: soma(v.despesas.filter(ehPessoal), (d) => d.valor),
-    saldo: calcularSaldo(v.adiantamentoLiberado, aprovado),
+    saldo: calcularSaldo(v.adiantamentoLiberado, aprovado), provisorio: v.despesas.some((d) => d.situacao === 'lancada'),
   }
 }
 
@@ -204,4 +238,11 @@ export function filtrarHistorico(eventos: Evento[], filtro: { texto?: string; pe
   const t = normalizar(filtro.texto?.trim() ?? '')
   return eventos.filter((e) =>
     (!filtro.perfil || e.perfil === filtro.perfil) && (!t || normalizar(`${e.decisao} ${e.comentario ?? ''} ${e.quem}`).includes(t)))
+}
+
+/** Situação da despesa em texto: a glosa parcial é uma aceitação com desconto, não uma recusa. */
+export function rotuloSituacao(d: Pick<Despesa, 'situacao' | 'aceito'>): string {
+  if (d.situacao === 'lancada') return 'a conferir'
+  if (d.situacao === 'glosada') return d.aceito > 0 ? 'aceita com glosa parcial' : 'glosada (100%)'
+  return d.situacao
 }

@@ -53,7 +53,10 @@ CREATE TABLE politica (
   passagem_aereo             REAL NOT NULL,
   passagem_rodoviario        REAL NOT NULL,
   passagem_carro             REAL NOT NULL,
-  passagem_intl              REAL NOT NULL
+  passagem_intl              REAL NOT NULL,
+  folga_despesa_dias         INTEGER NOT NULL DEFAULT 1 CHECK (folga_despesa_dias >= 0),      -- despesa fora do período
+  prazo_aprovacao_dias_uteis INTEGER NOT NULL DEFAULT 2 CHECK (prazo_aprovacao_dias_uteis > 0), -- prazo do aprovador
+  tolerancia_reserva         REAL NOT NULL DEFAULT 0.1 CHECK (tolerancia_reserva >= 0)        -- reserva acima da estimativa
 );
 
 -- Parâmetros do sistema: 'seq' (próximo número de viagem) e 'hoje' (data simulada da demonstração).

@@ -6,6 +6,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import multer from 'multer'
 import * as F from '@dominio/fluxo'
 import { podeVerPainel } from '@dominio/permissoes'
+import { agoraDemo } from '@dominio/formato'
 import { csvCustosPorCliente, custoPorCliente, type AcaoConferencia } from '@dominio/regras'
 import type { CategoriaCfg, Perfil, Projeto, Reserva, Setor, Usuario, Viagem } from '@dominio/tipos'
 import { autenticar, exigirPerfil, hashSenha, login, REGRA_SENHA, redefinirSenha, senhaValida, solicitarRedefinicao } from './auth'
@@ -34,7 +35,7 @@ export function criarApp(db: DB, op: Opcoes = {}) {
   app.use(cors({ origin: urlFront }))
   app.use(express.json({ limit: '1mb' }))
   const auth = autenticar(db)
-  const agora = () => new Date().toISOString().slice(0, 16)
+  const agora = () => agoraDemo(repo.hoje(db)) // data da demonstração + hora de Brasília
 
   // ------------------------------------------------------------ autenticação
   app.post('/api/auth/login', (req, res) => {

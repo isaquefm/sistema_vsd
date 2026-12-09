@@ -75,3 +75,22 @@ describe('fluxo – prestação, conferência e acerto', () => {
     expect(F.confirmarDevolucao(r.viagem, c).viagem.status).toBe('encerrada')
   })
 })
+
+describe('fase 1 – datas da viagem', () => {
+  it('só inicia a viagem a partir da data de ida (VG-113 sai em 14/12)', () => {
+    expect(() => F.iniciarViagem(viagem('v113'), ctx('u_ana', '2026-12-10'))).toThrow(/data de ida \(14\/12\/2026\)/)
+    expect(F.iniciarViagem(viagem('v113'), ctx('u_ana', '2026-12-14')).viagem.status).toBe('em_viagem')
+  })
+  it('só registra o retorno a partir da data de volta (VG-114 volta em 12/12)', () => {
+    expect(() => F.registrarRetorno(viagem('v114'), ctx('u_lucas', '2026-12-10'))).toThrow(/data de volta \(12\/12\/2026\)/)
+    expect(F.registrarRetorno(viagem('v114'), ctx('u_lucas', '2026-12-12')).viagem.status).toBe('aguardando_prestacao')
+  })
+  it('despesa só dentro do período da viagem, com 1 dia de folga (VG-115: 17 a 20/11)', () => {
+    const lanca = (data: string) => F.lancarDespesa(viagem('v115'), ctx('u_joao'), { categoria: 'Outros', data, valor: 10, descricao: 'Táxi', comprovante: 'x.pdf' })
+    expect(() => lanca('2026-11-15')).toThrow(/período da viagem/)
+    expect(() => lanca('2026-11-22')).toThrow(/período da viagem/)
+    expect(() => lanca('2026-12-11')).toThrow(/futura/)
+    expect(lanca('2026-11-16').viagem.despesas.at(-1)!.data).toBe('2026-11-16') // folga: aceita, mas marcada
+    expect(lanca('2026-11-20').viagem.despesas).toHaveLength(1)
+  })
+})

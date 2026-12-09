@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { brl, dataBR, diffDias } from '../domain/formato'
-import { exigeDiretoria } from '../domain/regras'
+import { brl, dataBR } from '../domain/formato'
+import { exigeDiretoria, prazoAprovacao } from '../domain/regras'
 import { useStore, useUsuario } from '../store'
 import {
   Alerta, ApprovalPanel, Button, Card, ConfirmDialog, EmptyState, EstimativaLinhas, Field, inputCls, PageHeader, StatusBadge, Tag, TripHeader,
@@ -36,12 +36,12 @@ export default function Aprovacoes() {
           <Card className="p-0">
             <ul className="divide-y divide-linha" aria-label="Fila de aprovação">
               {fila.map((v) => {
-                const esperando = diffDias(v.criadaEm, hoje)
+                const p = prazoAprovacao(v, hoje, politica)
                 return (
                   <li key={v.id}><button onClick={() => setParams({ v: v.id })} aria-current={sel?.id === v.id} className={`w-full px-4 py-3 text-left hover:bg-ice-100 ${sel?.id === v.id ? 'bg-ice-100 shadow-[inset_3px_0_0_var(--color-teal-500)]' : ''}`}>
                     <p className="num text-xs font-semibold text-muted">{v.numero}</p>
                     <p className="text-sm font-semibold">{nome(v.viajanteId)} → {v.trechos[0]?.destino}</p>
-                    <p className="num flex justify-between text-xs text-muted"><span>{brl(v.estimativa.total)}</span><span>aguardando {Math.max(0, esperando)} d</span></p>
+                    <p className="num flex justify-between text-xs text-muted"><span>{brl(v.estimativa.total)}</span><span className={p.atrasada ? 'font-semibold text-[#A33B3B]' : ''}>{p.atrasada ? `atrasada · ${p.aguardando} d` : `até ${dataBR(p.limite)}`}</span></p>
                   </button></li>
                 )
               })}

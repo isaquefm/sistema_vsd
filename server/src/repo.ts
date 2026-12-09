@@ -1,5 +1,5 @@
 /** Leitura e gravação das entidades: converte linhas do banco nos tipos do domínio compartilhado. */
-import type { Politica } from '@dominio/politica'
+import { POLITICA, type Politica } from '@dominio/politica'
 import type {
   Auditoria, Categoria, CategoriaCfg, Despesa, Notificacao, Perfil, Projeto, Reserva, Setor, Status, Transporte, Usuario, Viagem,
 } from '@dominio/tipos'
@@ -18,7 +18,7 @@ export const parametro = (db: DB, chave: string) => opt<string>(get(db, 'SELECT 
 export const definirParametro = (db: DB, chave: string, valor: string) =>
   run(db, 'INSERT INTO parametros (chave, valor) VALUES (?, ?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor', chave, valor)
 /** Data de referência: a data simulada da demonstração, se houver; senão a data de hoje. */
-export const hoje = (db: DB) => parametro(db, 'hoje') ?? new Date().toISOString().slice(0, 10)
+export const hoje = (db: DB) => parametro(db, 'hoje') ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
 export function proximoNumero(db: DB): { id: string; numero: string } {
   const seq = Number(parametro(db, 'seq') ?? '1')
   definirParametro(db, 'seq', String(seq + 1))
@@ -74,6 +74,10 @@ export function lerPolitica(db: DB): Politica {
     percAdiantamento: n(r.perc_adiantamento), diaria: n(r.diaria), diariaIntl: n(r.diaria_intl), alimentacaoDia: n(r.alimentacao_dia),
     alimentacaoDiaIntl: n(r.alimentacao_dia_intl), transporteLocalDia: n(r.transporte_local_dia),
     passagem: { aereo: n(r.passagem_aereo), rodoviario: n(r.passagem_rodoviario), carro: n(r.passagem_carro) }, passagemIntl: n(r.passagem_intl),
+    // colunas novas: bancos criados antes delas usam o padrão da política
+    folgaDespesaDias: r.folga_despesa_dias == null ? POLITICA.folgaDespesaDias : n(r.folga_despesa_dias),
+    prazoAprovacaoDiasUteis: r.prazo_aprovacao_dias_uteis == null ? POLITICA.prazoAprovacaoDiasUteis : n(r.prazo_aprovacao_dias_uteis),
+    toleranciaReserva: r.tolerancia_reserva == null ? POLITICA.toleranciaReserva : n(r.tolerancia_reserva),
   }
 }
 export const salvarValorKm = (db: DB, valorKm: number) => run(db, 'UPDATE politica SET valor_km = ? WHERE id = 1', valorKm)

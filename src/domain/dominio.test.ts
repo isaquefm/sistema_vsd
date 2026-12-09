@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   aplicarGlosasAutomaticas, erroDatas, filtrarHistorico, podeDevolverParaAjuste, csvCustosPorCliente, custoPorCliente, custoPorProjeto, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
-  exigeJustificativaUrgencia, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
+  exigeJustificativaUrgencia, rotuloSituacao, foraDoPeriodo, noitesDaViagem, prazoAprovacao, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
+import { agoraDemo } from './formato'
 import { podeAcessar } from './permissoes'
 import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, STATUS_INFO, TRANSICOES } from './status'
 import { CATEGORIAS, PROJETOS, VIAGENS_SEED } from './seed'
@@ -134,7 +135,7 @@ describe('Despesa pessoal não reembolsável', () => {
       desp({ categoria: 'Despesa pessoal', valor: 100, situacao: 'glosada', aceito: 0, glosa: 100, glosaAutomatica: 100 }),
     ]
     expect(resumoAcerto({ adiantamentoLiberado: 800, despesas })).toEqual({
-      adiantamento: 800, lancadoReembolsavel: 650, aprovado: 650, glosado: 0, pessoal: 100, saldo: 150,
+      adiantamento: 800, lancadoReembolsavel: 650, aprovado: 650, glosado: 0, pessoal: 100, saldo: 150, provisorio: false,
     })
   })
 })
@@ -207,5 +208,44 @@ describe('Datas e acesso por perfil', () => {
     expect(podeAcessar('GES', '/despesas')).toBe(true)
     expect(podeAcessar('ADM', '/admin')).toBe(true)
     expect(podeAcessar('AGV', '/perfil')).toBe(true) // todo usuário tem a tela de perfil
+  })
+})
+
+describe('fase 1 – resumo, noites, horário e prazo', () => {
+  const base = { adiantamentoLiberado: 608 }
+  const d = (p: Partial<Despesa>): Despesa => ({ id: 'x', categoria: 'Alimentação', data: '2026-12-16', valor: 190, descricao: '', situacao: 'lancada', aceito: 0, glosa: 0, ...p })
+  it('resumo já desconta a glosa automática antes da conferência', () => {
+    const r = resumoAcerto({ ...base, despesas: [d({ glosaAutomatica: 40 })] })
+    expect(r).toMatchObject({ glosado: 40, aprovado: 150, saldo: 458, provisorio: true })
+  })
+  it('resumo depois da conferência usa o que o financeiro decidiu', () => {
+    const r = resumoAcerto({ ...base, despesas: [d({ situacao: 'glosada', glosaAutomatica: 40, glosa: 60, aceito: 130 })] })
+    expect(r).toMatchObject({ glosado: 60, aprovado: 130, saldo: 478, provisorio: false })
+  })
+  it('despesa fora do período: só a folga é marcada', () => {
+    const v = { trechos: [trecho('2026-11-17'), trecho('2026-11-20')] }
+    expect(foraDoPeriodo('2026-11-16', v)).toBe(true)
+    expect(foraDoPeriodo('2026-11-18', v)).toBe(false)
+  })
+  it('noites vêm das datas: 15 a 18/12 são 3 noites', () => {
+    expect(noitesDaViagem([trecho('2026-12-15'), trecho('2026-12-18')])).toBe(3)
+    expect(noitesDaViagem([trecho('2026-12-15')])).toBeNull() // só ida: não dá para calcular
+  })
+  it('horário do histórico: data da demonstração e hora de Brasília', () => {
+    expect(agoraDemo('2026-12-10', new Date('2026-12-09T12:15:00Z'))).toBe('2026-12-10T09:15')
+  })
+  it('prazo de aprovação conta da entrada na alçada, em dias úteis', () => {
+    const v = { historico: [{ quando: '2026-11-10T09:00', quem: '', perfil: '', decisao: '' }] }
+    expect(prazoAprovacao(v, '2026-12-10')).toMatchObject({ aguardando: 30, limite: '2026-11-12', atrasada: true })
+    expect(prazoAprovacao(v, '2026-11-11')).toMatchObject({ aguardando: 1, atrasada: false })
+  })
+})
+
+describe('textos da conferência', () => {
+  const d = (p: Partial<Despesa>): Despesa => ({ id: 'x', categoria: 'Alimentação', data: '', valor: 100, descricao: '', situacao: 'lancada', aceito: 0, glosa: 0, ...p })
+  it('glosa parcial aparece como aceita com glosa', () => {
+    expect(rotuloSituacao(d({}))).toBe('a conferir')
+    expect(rotuloSituacao(d({ situacao: 'glosada', aceito: 60, glosa: 40 }))).toBe('aceita com glosa parcial')
+    expect(rotuloSituacao(d({ situacao: 'glosada', aceito: 0, glosa: 100 }))).toBe('glosada (100%)')
   })
 })

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { brl, dataBR } from '../domain/formato'
 import { podeCancelarViagem, podeSolicitar } from '../domain/permissoes'
-import { calcularSaldo, totalAceito } from '../domain/regras'
+import { calcularSaldo, dataIda, dataVolta, totalAceito } from '../domain/regras'
 import { podeCancelar } from '../domain/status'
 import { useStore, useUsuario } from '../store'
 import {
@@ -57,7 +57,7 @@ export function ListaViagens() {
 export function DetalheViagem() {
   const { id } = useParams()
   const u = useUsuario()!
-  const { viagens, usuarios, projetos, iniciarViagem, registrarRetorno, cancelar } = useStore()
+  const { viagens, usuarios, projetos, hoje, iniciarViagem, registrarRetorno, cancelar } = useStore()
   const nav = useNavigate()
   const [cancelando, setCancelando] = useState(false)
   const [motivo, setMotivo] = useState('')
@@ -74,9 +74,11 @@ export function DetalheViagem() {
       <TripHeader v={v} viajante={viajante?.nome} projeto={projeto && `${projeto.codigo} ${projeto.nome}`} />
       <Card><StatusStepper status={v.status} /></Card>
       <div className="flex flex-wrap items-center gap-2">
-        {dono && v.status === 'reservas_emitidas' && <Button onClick={() => iniciarViagem(v.id)}>Iniciar viagem</Button>}
+        {dono && v.status === 'reservas_emitidas' && <Button disabled={hoje < dataIda(v)} onClick={() => iniciarViagem(v.id)}>Iniciar viagem</Button>}
+        {dono && v.status === 'reservas_emitidas' && hoje < dataIda(v) && <span className="text-xs text-muted">Disponível a partir da ida, em {dataBR(dataIda(v))}.</span>}
         {dono && v.status === 'devolvida_ajuste' && <Button onClick={() => nav(`/viagens/nova?editar=${v.id}`)}>Corrigir e reenviar</Button>}
-        {dono && v.status === 'em_viagem' && <Button onClick={() => setRetorno(true)}>Registrar retorno</Button>}
+        {dono && v.status === 'em_viagem' && <Button disabled={hoje < dataVolta(v)} onClick={() => setRetorno(true)}>Registrar retorno</Button>}
+        {dono && v.status === 'em_viagem' && hoje < dataVolta(v) && <span className="text-xs text-muted">Disponível a partir da volta, em {dataBR(dataVolta(v))}.</span>}
         {dono && (v.status === 'aguardando_prestacao' || v.status === 'devolvida') && <Button onClick={() => nav(`/despesas?v=${v.id}`)}>Ir para prestação de contas</Button>}
         {podeCancelarViagem(u.perfil) && podeCancelar(v.status) && <Button variante="perigo" onClick={() => setCancelando(true)}>Cancelar viagem</Button>}
         {podeCancelarViagem(u.perfil) && v.status === 'reservas_emitidas' && <Tag tom="pendente">Cancelar após emissão: Regra em aberto</Tag>}

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useStore, useUsuario } from '../store'
-import { pendenciasDe, TIPO_ROTULO, type TipoPend } from '../pendencias'
+import { pendenciasDe, ROTULO_PRIORIDADE, TIPO_ROTULO, type TipoPend } from '../pendencias'
 import { podeSolicitar } from '../domain/permissoes'
 import { Button, Card, EmptyState, PageHeader, StatusBadge, Tag } from '../components/ui'
 import { bloqueadoPorPrestacao } from '../domain/regras'
@@ -10,7 +10,7 @@ export default function Pendencias() {
   const u = useUsuario()!
   const { viagens, hoje, usuarios, politica } = useStore()
   const nav = useNavigate()
-  const itens = pendenciasDe(u, viagens, hoje)
+  const itens = pendenciasDe(u, viagens, hoje, politica)
   const contagem = (Object.keys(TIPO_ROTULO) as TipoPend[]).map((t) => [t, itens.filter((i) => i.tipo === t).length] as const).filter(([, n]) => n > 0)
   const bloqueio = bloqueadoPorPrestacao(viagens, u.id, hoje, politica)
   return (
@@ -38,7 +38,7 @@ export default function Pendencias() {
                   <p className="text-sm font-semibold"><span className="num">{i.viagem.numero}</span> · {i.viagem.trechos[0]?.origem} → {i.viagem.trechos[0]?.destino}</p>
                   <p className="text-xs text-muted">{usuarios.find((x) => x.id === i.viagem.viajanteId)?.nome} · {i.prazo}</p>
                 </div>
-                <Tag tom={i.prioridade === 'alta' ? 'reprovado' : i.prioridade === 'media' ? 'pendente' : 'cancelado'}>Prioridade {i.prioridade}</Tag>
+                <Tag tom={i.prioridade === 'alta' ? 'reprovado' : i.prioridade === 'media' ? 'pendente' : 'cancelado'}>Prioridade {ROTULO_PRIORIDADE[i.prioridade].toLowerCase()}</Tag>
                 <StatusBadge status={i.viagem.status} className="hidden lg:inline-flex" />
                 <Button variante={i.prioridade === 'baixa' ? 'secundario' : 'primario'} onClick={() => nav(i.rota)}>{i.acao}</Button>
               </li>

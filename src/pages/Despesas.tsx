@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { brl } from '../domain/formato'
-import { calcularKm, diasUteisApos, despesasSemComprovante, exigeComprovante, podeEnviarPrestacao } from '../domain/regras'
+import { brl, dataBR, somaDias } from '../domain/formato'
+import { calcularKm, dataIda, dataVolta, erroDataDespesa, foraDoPeriodo, diasUteisApos, despesasSemComprovante, exigeComprovante, podeEnviarPrestacao } from '../domain/regras'
 import type { Categoria } from '../domain/tipos'
 import { AnexarComprovante } from '../components/Comprovante'
 import { useStore, useUsuario } from '../store'
@@ -22,7 +22,8 @@ function Prestacao() {
   const minhas = viagens.filter((v) => v.viajanteId === u.id && ['aguardando_prestacao', 'devolvida', 'prestacao_enviada', 'em_conferencia', 'aguardando_acerto', 'encerrada'].includes(v.status))
   const sel = minhas.find((v) => v.id === params.get('v')) ?? minhas.find((v) => ['aguardando_prestacao', 'devolvida'].includes(v.status)) ?? minhas[0]
   const [cat, setCat] = useState<Categoria>('Alimentação')
-  const [data, setData] = useState(hoje)
+  // data sugerida: hoje, ou a volta se a viagem já terminou (o período aceito vem da política)
+  const [data, setData] = useState(() => (sel && dataVolta(sel) < hoje ? dataVolta(sel) : hoje))
   const [valor, setValor] = useState('')
   const [desc, setDesc] = useState('')
   const [arq, setArq] = useState<File | null>(null)
@@ -35,9 +36,11 @@ function Prestacao() {
   const limiteCat = categorias.find((c) => c.nome === cat)?.limiteDiario
   const kmExigeComp = exigeComprovante('Quilometragem', categorias)
 
-  const dataInvalida = !data || data > hoje
+  const erroData = erroDataDespesa(data, sel, hoje, politica)
+  const dataMin = somaDias(dataIda(sel), -politica.folgaDespesaDias)
+  const dataMax = [hoje, somaDias(dataVolta(sel), politica.folgaDespesaDias)].sort()[0]
   const lancar = async () => {
-    if (dataInvalida) return setErro('Informe a data da despesa (não pode ser futura).')
+    if (erroData) return setErro(erroData)
     const v = Number(valor)
     if (!v || v <= 0) return setErro('Informe um valor maior que zero.')
     if (!desc.trim()) return setErro('Descreva a despesa.')
@@ -45,7 +48,7 @@ function Prestacao() {
     if (await lancarDespesa(sel.id, { categoria: cat, data, valor: v, descricao: desc.trim() }, arq ?? undefined)) { setValor(''); setDesc(''); setArq(null); setErro('') }
   }
   const lancarKm = async () => {
-    if (dataInvalida) return setErro('Informe a data da despesa (não pode ser futura).')
+    if (erroData) return setErro(erroData)
     const k = Number(km)
     if (!k || k <= 0) return setErro('Informe os quilômetros.')
     if (!arq && kmExigeComp) return setErro('Anexe o comprovante (obrigatório para Quilometragem).')
@@ -67,7 +70,7 @@ function Prestacao() {
                 <Card titulo="Lançar despesa">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Field label="Categoria"><select className={inputCls} value={cat} onChange={(e) => setCat(e.target.value as Categoria)}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>
-                    <Field label="Data"><input type="date" max={hoje} className={inputCls} value={data} onChange={(e) => setData(e.target.value)} /></Field>
+                    <Field label="Data" dica={`Período aceito: ${dataBR(dataMin)} a ${dataBR(dataMax)}.`} erro={data && foraDoPeriodo(data, sel) && !erroData ? 'Fora das datas da viagem: o financeiro verá este aviso.' : undefined}><input type="date" min={dataMin} max={dataMax} className={inputCls} value={data} onChange={(e) => setData(e.target.value)} /></Field>
                     <Field label="Valor (R$)"><input type="number" min={0} step="0.01" className={inputCls + ' num'} value={valor} onChange={(e) => setValor(e.target.value)} /></Field>
                     <Field label="Descrição"><input className={inputCls} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
                   </div>
@@ -91,7 +94,7 @@ function Prestacao() {
               </>
             )}
             <Card titulo="Lançamentos" acao={<StatusBadge status={sel.status} />}>
-              <ExpenseTable despesas={sel.despesas} isento={(d) => !exigeComprovante(d.categoria, categorias)} onRemover={editavel ? (id) => removerDespesa(sel.id, id) : undefined} onAnexar={editavel ? (id, f) => void anexarComprovante(sel.id, id, f) : undefined} />
+              <ExpenseTable despesas={sel.despesas} viagem={sel} isento={(d) => !exigeComprovante(d.categoria, categorias)} onRemover={editavel ? (id) => removerDespesa(sel.id, id) : undefined} onAnexar={editavel ? (id, f) => void anexarComprovante(sel.id, id, f) : undefined} />
             </Card>
           </div>
           <div className="space-y-4">

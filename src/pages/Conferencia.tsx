@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { brl, dataBR } from '../domain/formato'
-import { calcularSaldo, totalAceito } from '../domain/regras'
+import { calcularSaldo, dataIda, dataVolta, foraDoPeriodo, rotuloSituacao, totalAceito } from '../domain/regras'
 import { useStore } from '../store'
 import { Alerta, ApprovalPanel, Button, Card, EmptyState, Field, FinancialSummary, inputCls, PageHeader, ReceiptViewer, StatusBadge, Tag, TripHeader } from '../components/ui'
 
@@ -43,13 +43,14 @@ export default function Conferencia() {
             <ul className="divide-y divide-linha" aria-label="Despesas">
               {sel.despesas.map((x) => (
                 <li key={x.id}><button onClick={() => { setDsel(x.id); limpar() }} aria-current={d?.id === x.id} className={`w-full px-4 py-3 text-left hover:bg-ice-100 ${d?.id === x.id ? 'bg-ice-100' : ''}`}>
-                  <p className="text-sm font-semibold">{x.categoria}</p><p className="num flex justify-between text-xs text-muted"><span>{brl(x.valor)}</span><span>{x.situacao === 'lancada' ? 'a conferir' : x.situacao}</span></p></button></li>
+                  <p className="text-sm font-semibold">{x.categoria}</p><p className="num flex justify-between text-xs text-muted"><span>{brl(x.valor)}</span><span>{rotuloSituacao(x)}</span></p>{foraDoPeriodo(x.data, sel) && <Tag tom="pendente">Fora do período</Tag>}</button></li>
               ))}
             </ul>
           </Card>
           <Card titulo="Comprovante e detalhe">
             {d && <><ReceiptViewer nome={d.comprovante} />
               <dl className="mt-3 space-y-1 text-sm"><div className="flex justify-between"><dt className="text-muted">Data</dt><dd className="num">{dataBR(d.data)}</dd></div>
+                {foraDoPeriodo(d.data, sel) && <Alerta tom="pendente">Data fora do período da viagem ({dataBR(dataIda(sel))} a {dataBR(dataVolta(sel))}).</Alerta>}
                 <div className="flex justify-between"><dt className="text-muted">Descrição</dt><dd>{d.descricao}</dd></div>
                 {d.km && <div className="flex justify-between"><dt className="text-muted">Quilometragem</dt><dd className="num">{d.km} km</dd></div>}</dl></>}
           </Card>
