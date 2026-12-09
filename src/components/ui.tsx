@@ -6,7 +6,7 @@ import {
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { brl, dataBR, dataHoraBR, diffDias } from '../domain/formato'
 import { filtrarHistorico, foraDoPeriodo, resumoAcerto } from '../domain/regras'
-import { ORDEM, STATUS_INFO, type Tom } from '../domain/status'
+import { ETAPAS, etapaDaViagem, STATUS_INFO, type Tom } from '../domain/status'
 import type { Despesa, Estimativa, Evento, Status, Trecho, Viagem } from '../domain/tipos'
 
 export const cn = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ')
@@ -146,6 +146,17 @@ export function ConfirmDialog({ aberto, titulo, texto, rotuloOk = 'Confirmar', p
   )
 }
 
+/** Confirmação para ações que mexem com dinheiro ou mudam o status: `pedir({...})` abre o diálogo. */
+export interface PedidoConfirmacao { titulo: string; texto?: string; rotuloOk?: string; perigo?: boolean; acao: () => unknown }
+export function useConfirmacao() {
+  const [p, setP] = useState<PedidoConfirmacao | null>(null)
+  const dialogo = (
+    <ConfirmDialog aberto={!!p} titulo={p?.titulo ?? ''} texto={p?.texto} rotuloOk={p?.rotuloOk} perigo={p?.perigo}
+      onCancelar={() => setP(null)} onOk={() => { const a = p?.acao; setP(null); void a?.() }} />
+  )
+  return { pedir: setP, dialogo }
+}
+
 export function DeadlineProgress({ usado, total, rotulo }: { usado: number; total: number; rotulo: string }) {
   const pct = Math.min(100, (usado / total) * 100)
   const estourou = usado > total
@@ -183,25 +194,31 @@ export function TripHeader({ v, viajante, projeto }: { v: Viagem; viajante?: str
   )
 }
 
+/** Linha do tempo principal em 6 etapas; devolução e reprovação/cancelamento aparecem como desvio, à parte. */
 export function StatusStepper({ status }: { status: Status }) {
-  const atual = ORDEM.indexOf(status)
-  const cancelada = status === 'cancelada'
+  const { indice, desvio } = etapaDaViagem(status)
+  const fora = indice < 0
   return (
-    <ol className="flex flex-col gap-1 md:flex-row md:flex-wrap md:gap-x-4 md:gap-y-2" aria-label="Etapas da viagem">
-      {ORDEM.map((s, i) => {
-        const feito = !cancelada && i < atual
-        const ativo = i === atual
-        return (
-          <li key={s} aria-current={ativo ? 'step' : undefined} className="flex items-center gap-2 text-xs">
-            <span className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold',
-              ativo ? (cancelada ? 'border-reprovado bg-reprovado text-white' : 'border-teal-500 bg-teal-500 text-white') : feito ? 'border-teal-500 text-teal-700' : 'border-[#C9D3DD] text-[#8A97A6]')}>
-              {feito ? '✓' : i + 1}
-            </span>
-            <span className={cn(ativo ? 'font-semibold text-navy-900' : feito ? 'text-teal-700' : 'text-[#8A97A6]')}>{STATUS_INFO[s].rotulo}</span>
-          </li>
-        )
-      })}
-    </ol>
+    <div className="space-y-3">
+      <ol className={cn('grid gap-2 sm:grid-cols-3 lg:grid-cols-6', fora && 'opacity-50')} aria-label="Etapas da viagem">
+        {ETAPAS.map((e, i) => {
+          const feito = i < indice
+          const ativo = i === indice
+          return (
+            <li key={e} aria-current={ativo ? 'step' : undefined} className="flex items-center gap-2 text-xs">
+              <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold',
+                ativo ? (desvio ? 'border-amber-500 bg-amber-500 text-white' : 'border-teal-500 bg-teal-500 text-white') : feito ? 'border-teal-500 text-teal-700' : 'border-[#C9D3DD] text-[#8A97A6]')}>
+                {feito ? '✓' : i + 1}
+              </span>
+              <span className={cn(ativo ? 'font-semibold text-navy-900' : feito ? 'text-teal-700' : 'text-[#8A97A6]')}>{e}</span>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="flex flex-wrap items-center gap-2 text-xs text-muted">Situação atual: <StatusBadge status={status} />
+        {desvio && status !== 'cancelada' && <span>Desvio: a viagem voltou para correção nesta etapa.</span>}
+        {status === 'cancelada' && <span>A viagem saiu do fluxo e não avança mais.</span>}</p>
+    </div>
   )
 }
 

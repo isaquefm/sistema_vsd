@@ -4,11 +4,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { brl, dataBR } from '../domain/formato'
 import { podeCancelarViagem, podeSolicitar } from '../domain/permissoes'
 import { calcularSaldo, dataIda, dataVolta, totalAceito } from '../domain/regras'
-import { podeCancelar } from '../domain/status'
+import { podeCancelar, TRANSPORTE } from '../domain/status'
 import { useStore, useUsuario } from '../store'
 import {
   Alerta, ApprovalPanel, Button, Card, ConfirmDialog, EmptyState, EstimativaLinhas, Field, FinancialSummary, inputCls, PageHeader, StatusBadge,
-  StatusStepper, Tag, TripHeader,
+  StatusStepper, Tag, TripHeader, useConfirmacao,
 } from '../components/ui'
 
 export function ListaViagens() {
@@ -63,6 +63,7 @@ export function DetalheViagem() {
   const [motivo, setMotivo] = useState('')
   const [retorno, setRetorno] = useState(false)
   const v = viagens.find((x) => x.id === id)
+  const conf = useConfirmacao()
   if (!v || (u.perfil === 'VIA' && v.viajanteId !== u.id)) return <EmptyState titulo="Viagem não encontrada" />
   const viajante = usuarios.find((x) => x.id === v.viajanteId)
   const projeto = projetos.find((p) => p.id === v.projetoId)
@@ -74,7 +75,7 @@ export function DetalheViagem() {
       <TripHeader v={v} viajante={viajante?.nome} projeto={projeto && `${projeto.codigo} ${projeto.nome}`} />
       <Card><StatusStepper status={v.status} /></Card>
       <div className="flex flex-wrap items-center gap-2">
-        {dono && v.status === 'reservas_emitidas' && <Button disabled={hoje < dataIda(v)} onClick={() => iniciarViagem(v.id)}>Iniciar viagem</Button>}
+        {dono && v.status === 'reservas_emitidas' && <Button disabled={hoje < dataIda(v)} onClick={() => conf.pedir({ titulo: 'Iniciar a viagem?', texto: `Confirme que você está embarcando hoje (${dataBR(hoje)}). Na volta, registre o retorno para abrir a prestação de contas.`, rotuloOk: 'Iniciar viagem', acao: () => iniciarViagem(v.id) })}>Iniciar viagem</Button>}
         {dono && v.status === 'reservas_emitidas' && hoje < dataIda(v) && <span className="text-xs text-muted">Disponível a partir da ida, em {dataBR(dataIda(v))}.</span>}
         {dono && v.status === 'devolvida_ajuste' && <Button onClick={() => nav(`/viagens/nova?editar=${v.id}`)}>Corrigir e reenviar</Button>}
         {dono && v.status === 'em_viagem' && <Button disabled={hoje < dataVolta(v)} onClick={() => setRetorno(true)}>Registrar retorno</Button>}
@@ -88,7 +89,7 @@ export function DetalheViagem() {
         <div className="space-y-6 lg:col-span-2">
           <Card titulo="Roteiro">
             <ul className="space-y-2 text-sm">
-              {v.trechos.map((t, i) => <li key={t.id} className="flex flex-wrap justify-between gap-2 border-b border-linha pb-2"><span>{i + 1}. {t.origem} → {t.destino} <Tag tom="cancelado">{t.transporte}</Tag></span><span className="num">{dataBR(t.data)}</span></li>)}
+              {v.trechos.map((t, i) => <li key={t.id} className="flex flex-wrap justify-between gap-2 border-b border-linha pb-2"><span>{i + 1}. {t.origem} → {t.destino} <Tag tom="cancelado">{TRANSPORTE[t.transporte]}</Tag></span><span className="num">{dataBR(t.data)}</span></li>)}
             </ul>
             <p className="mt-3 text-sm text-muted">Motivo: {v.motivo}</p>
           </Card>
@@ -117,6 +118,7 @@ export function DetalheViagem() {
         onCancelar={() => setCancelando(false)} onOk={async () => { if (await cancelar(v.id, motivo || 'Sem motivo informado')) setCancelando(false) }}>
         <div className="mt-3"><Field label="Motivo"><input className={inputCls} value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Field></div>
       </ConfirmDialog>
+      {conf.dialogo}
       <ConfirmDialog aberto={retorno} titulo="Registrar retorno?" texto="A prestação de contas passa a valer em até 5 dias úteis (RN05)." onCancelar={() => setRetorno(false)}
         onOk={async () => { setRetorno(false); if (await registrarRetorno(v.id)) nav(`/despesas?v=${v.id}`) }} />
     </div>

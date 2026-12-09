@@ -5,7 +5,7 @@ import {
 } from './regras'
 import { agoraDemo } from './formato'
 import { podeAcessar } from './permissoes'
-import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, STATUS_INFO, TRANSICOES } from './status'
+import { ETAPAS, etapaDaViagem, ORDEM, podeCancelar, podeTransitar, resultadoConferencia, STATUS_INFO, TRANSICOES, TRANSPORTE } from './status'
 import { CATEGORIAS, PROJETOS, VIAGENS_SEED } from './seed'
 import type { CategoriaCfg, Despesa, Trecho, Viagem } from './tipos'
 
@@ -255,4 +255,18 @@ describe('fase 2 – adiantamento e excesso de reserva', () => {
     expect(excessoReserva({ valor: 1595, estimado: 1450 })).toBe(0) // 10%: dentro
     expect(excessoReserva({ valor: 1890, estimado: 1450 })).toBe(440)
   })
+})
+
+describe('fase 3 – linha do tempo principal', () => {
+  it('as duas alçadas e a devolução para ajuste ficam na etapa Aprovação, com o desvio à parte', () => {
+    expect(etapaDaViagem('aguardando_diretoria')).toEqual({ indice: 0 })
+    expect(etapaDaViagem('devolvida_ajuste')).toEqual({ indice: 0, desvio: 'Devolvida para ajuste' })
+    expect(etapaDaViagem('devolvida')).toEqual({ indice: 3, desvio: 'Devolvida ao viajante' })
+  })
+  it('encerrada conclui todas as etapas; cancelada sai da linha', () => {
+    expect(etapaDaViagem('encerrada')).toEqual({ indice: ETAPAS.length })
+    expect(etapaDaViagem('cancelada')).toEqual({ indice: -1, desvio: 'Reprovada/Cancelada' })
+    expect(ETAPAS).toHaveLength(6)
+  })
+  it('transporte em texto', () => expect(TRANSPORTE.aereo).toBe('Aéreo'))
 })

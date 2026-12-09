@@ -4,7 +4,7 @@ import { brl } from '../domain/formato'
 import { excessoReserva, limiteAdiantamento } from '../domain/regras'
 import type { Reserva } from '../domain/tipos'
 import { useStore, useUsuario } from '../store'
-import { Alerta, Button, Card, EmptyState, inputCls, PageHeader, StatusBadge, Tag, TripHeader } from '../components/ui'
+import { Alerta, Button, Card, EmptyState, inputCls, PageHeader, StatusBadge, Tag, TripHeader, useConfirmacao } from '../components/ui'
 
 export default function Reservas() {
   const u = useUsuario()!
@@ -13,6 +13,7 @@ export default function Reservas() {
   const lista = viagens.filter((v) => ['aprovada', 'reservas_emitidas'].includes(v.status))
   const sel = lista.find((v) => v.id === params.get('v')) ?? lista[0]
   const nome = (id: string) => usuarios.find((x) => x.id === id)?.nome ?? ''
+  const conf = useConfirmacao()
   if (!sel) return (<><PageHeader titulo="Reservas e adiantamento" /><EmptyState titulo="Nada pendente" texto="Nenhuma viagem aprovada aguardando reservas." /></>)
   const agv = u.perfil === 'AGV'
   const fin = u.perfil === 'FIN'
@@ -36,7 +37,7 @@ export default function Reservas() {
           </div>
           {agv && (
             <div className="mt-4 flex items-center gap-3">
-              <Button disabled={!todasEmitidas || sel.status !== 'aprovada'} onClick={() => emitirReservas(sel.id)}>Marcar reservas como emitidas</Button>
+              <Button disabled={!todasEmitidas || sel.status !== 'aprovada'} onClick={() => conf.pedir({ titulo: 'Marcar reservas como emitidas?', texto: `O viajante e o financeiro serão avisados. Total reservado: ${brl(sel.reservas.reduce((s, r) => s + r.valor, 0))}.`, rotuloOk: 'Marcar como emitidas', acao: () => emitirReservas(sel.id) })}>Marcar reservas como emitidas</Button>
               {!todasEmitidas && sel.status === 'aprovada' && <span className="text-xs text-muted">Habilita quando todas estiverem emitidas.</span>}
             </div>
           )}
@@ -48,12 +49,13 @@ export default function Reservas() {
             <div><dt className="text-muted">Situação</dt><dd className="mt-1">{sel.adiantamentoSolicitado === 0 ? <Tag tom="cancelado">Não solicitado</Tag> : sel.adiantamentoLiberado > 0 ? <Tag tom="ok">Liberado</Tag> : <Tag tom="pendente">Aguardando liberação</Tag>}</dd></div>
           </dl>
           {fin && sel.adiantamentoSolicitado > 0 && sel.adiantamentoLiberado === 0 && (
-            <div className="mt-4"><Button disabled={sel.status !== 'reservas_emitidas'} onClick={() => liberarAdiantamento(sel.id)}>Liberar adiantamento</Button>
+            <div className="mt-4"><Button disabled={sel.status !== 'reservas_emitidas'} onClick={() => conf.pedir({ titulo: `Liberar ${brl(Math.min(sel.adiantamentoSolicitado, limite))}?`, texto: `Adiantamento de ${nome(sel.viajanteId)} para a ${sel.numero}. Depois de liberado, o valor entra no acerto da prestação de contas.`, rotuloOk: 'Liberar adiantamento', acao: () => liberarAdiantamento(sel.id) })}>Liberar adiantamento</Button>
               {sel.status !== 'reservas_emitidas' && <p className="mt-1 text-xs text-muted">Disponível após a emissão das reservas.</p>}</div>
           )}
           {fin && sel.status === 'reservas_emitidas' && sel.adiantamentoLiberado > 0 && <div className="mt-3"><Alerta tom="ok">Adiantamento liberado.</Alerta></div>}
         </Card>
         <div><StatusBadge status={sel.status} /></div>
+        {conf.dialogo}
       </div>
     </>
   )

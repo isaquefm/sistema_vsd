@@ -2,13 +2,13 @@ import {
   Bell, ChartNoAxesCombined, ClipboardCheck, ClipboardList, FileCheck, LayoutDashboard, LogOut, Menu, Plane, ScanSearch, Search,
   Settings, Ticket, Wallet, X,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { dataBR } from '../domain/formato'
 import { MENU, podeAcessar, ROTAS, ROTULOS, type ItemMenu } from '../domain/permissoes'
 import { PERFIS } from '../domain/tipos'
 import { useStore, useUsuario } from '../store'
-import { Button, cn } from './ui'
+import { Button, cn, ConfirmDialog } from './ui'
 
 const ICONES: Record<ItemMenu, typeof Plane> = {
   pendencias: LayoutDashboard, viagens: Plane, aprovacoes: ClipboardCheck, reservas: Ticket, despesas: Wallet,
@@ -21,9 +21,20 @@ const TITULOS: Record<string, string> = {
 
 export function Shell(): ReactNode {
   const u = useUsuario()!
-  const { hoje, avancarDia, notificacoes, marcarLidas, sair, erro, limparErro, demo } = useStore()
   const nav = useNavigate()
   const loc = useLocation()
+  const { hoje, avancarDia, notificacoes, marcarLidas, sair, erro, limparErro, demo, sucesso, limparSucesso, formSujo } = useStore()
+  const [confirmarSaida, setConfirmarSaida] = useState(false)
+  const sairAgora = () => { setConfirmarSaida(false); sair(); nav('/login') }
+  // a faixa verde some sozinha (fica visível mesmo quando a ação leva a outra tela)
+  useEffect(() => { if (!sucesso) return; const t = setTimeout(limparSucesso, 6000); return () => clearTimeout(t) }, [sucesso, limparSucesso])
+  // fechar a aba com formulário preenchido: o navegador pede confirmação
+  useEffect(() => {
+    if (!formSujo) return
+    const f = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', f)
+    return () => window.removeEventListener('beforeunload', f)
+  }, [formSujo])
   const [aberto, setAberto] = useState(false)
   const [recolhido, setRecolhido] = useState(false)
   const [sino, setSino] = useState(false)
@@ -71,8 +82,10 @@ export function Shell(): ReactNode {
             <Search size={16} className="absolute top-3 left-3 text-muted" aria-hidden />
             <input aria-label="Buscar viagens" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar viagem, destino ou viajante" className="h-10 w-full rounded-lg border border-[#C9D3DD] pl-9 text-sm" />
           </form>
-          <span className="num ml-auto hidden text-xs text-muted lg:block md:ml-0" title={demo ? 'Data simulada da demonstração' : 'Data do servidor'}>Hoje{demo ? ' (demo)' : ''}: {dataBR(hoje)}</span>
-          {demo && <Button variante="fantasma" className="hidden h-8 px-2 text-xs lg:inline-flex" onClick={() => void avancarDia()}>+1 dia</Button>}
+          <span className="ml-auto flex items-center gap-1 rounded-full border border-linha bg-canvas py-0.5 pr-1 pl-3 text-xs md:ml-0" title={demo ? 'Data simulada da demonstração' : 'Data de hoje'}>
+            <span className="text-muted">{demo ? 'Data da demo' : 'Hoje'}:</span> <strong className="num">{dataBR(hoje)}</strong>
+            {demo && <Button variante="fantasma" className="h-7 px-2 text-xs" title="Avança a data simulada em 1 dia" onClick={() => void avancarDia()}>+1 dia</Button>}
+          </span>
           <div className="relative">
             <button aria-label={`Notificações (${naoLidas} não lidas)`} onClick={() => { setSino(!sino) }} className="relative rounded-lg p-2 hover:bg-ice-100">
               <Bell size={20} />
@@ -94,7 +107,7 @@ export function Shell(): ReactNode {
           </div>
           <div className="flex items-center gap-2 text-sm">
             <Link to="/perfil" className="hidden max-w-[160px] truncate font-medium text-teal-700 underline-offset-2 hover:underline sm:block" title="Meu perfil">{u.nome}</Link>
-            <Button variante="secundario" className="h-9 px-3 text-xs" onClick={() => { sair(); nav('/login') }}><LogOut size={14} /> Sair</Button>
+            <Button variante="secundario" className="h-9 px-3 text-xs" onClick={() => (formSujo ? setConfirmarSaida(true) : sairAgora())}><LogOut size={14} /> Sair</Button>
           </div>
         </header>
         <main className="p-4 md:p-8">
@@ -104,6 +117,13 @@ export function Shell(): ReactNode {
               <span>{erro}</span><button aria-label="Fechar aviso" onClick={limparErro}><X size={16} /></button>
             </div>
           )}
+          {sucesso && (
+            <div role="status" className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-[#B7DFC9] bg-[#E3F4EC] px-4 py-3 text-sm font-medium text-[#0F6B49]">
+              <span>✓ {sucesso}</span><button aria-label="Fechar aviso" onClick={limparSucesso}><X size={16} /></button>
+            </div>
+          )}
+          <ConfirmDialog aberto={confirmarSaida} titulo="Sair sem enviar?" perigo rotuloOk="Sair mesmo assim" onCancelar={() => setConfirmarSaida(false)} onOk={sairAgora}
+            texto="Há um formulário preenchido que ainda não foi enviado. Se sair agora, o que foi digitado se perde (na solicitação de viagem, use Salvar rascunho)." />
           {podeAcessar(u.perfil, loc.pathname) ? <Outlet key={u.id} /> : <Navigate to="/" replace />}
           <footer className="mt-10 flex flex-wrap items-center gap-3 border-t border-linha pt-4 text-xs text-muted">
             SVD · dados no servidor (API + SQLite). Para voltar aos dados de demonstração: <code>npm run db:reset</code>.

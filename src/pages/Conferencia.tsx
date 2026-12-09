@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { brl, dataBR } from '../domain/formato'
 import { calcularSaldo, dataIda, dataVolta, foraDoPeriodo, rotuloSituacao, totalAceito } from '../domain/regras'
 import { useStore } from '../store'
-import { Alerta, ApprovalPanel, Button, Card, EmptyState, Field, FinancialSummary, inputCls, PageHeader, ReceiptViewer, StatusBadge, Tag, TripHeader } from '../components/ui'
+import { Alerta, ApprovalPanel, Button, Card, EmptyState, Field, FinancialSummary, inputCls, PageHeader, ReceiptViewer, StatusBadge, Tag, TripHeader, useConfirmacao } from '../components/ui'
 
 export default function Conferencia() {
   const { viagens, usuarios, iniciarConferencia, conferir, concluirConferencia, confirmarDevolucao } = useStore()
@@ -14,6 +14,7 @@ export default function Conferencia() {
   const [erro, setErro] = useState('')
   const lista = viagens.filter((v) => ['prestacao_enviada', 'em_conferencia', 'aguardando_acerto'].includes(v.status))
   const sel = lista.find((v) => v.id === params.get('v')) ?? lista[0]
+  const conf = useConfirmacao()
   if (!sel) return (<><PageHeader titulo="Conferência e acerto" /><EmptyState titulo="Nada pendente" texto="Nenhuma prestação aguardando conferência." /></>)
   const nome = usuarios.find((x) => x.id === sel.viajanteId)?.nome
   const conferindo = sel.status === 'em_conferencia'
@@ -37,7 +38,7 @@ export default function Conferencia() {
       <div className="space-y-4">
         <TripHeader v={sel} viajante={nome} />
         {sel.status === 'prestacao_enviada' && <Card><p className="mb-3 text-sm">Prestação recebida. Inicie a conferência para analisar as despesas.</p><Button onClick={() => iniciarConferencia(sel.id)}>Iniciar conferência</Button></Card>}
-        {sel.status === 'aguardando_acerto' && <Card><Alerta tom="pendente" titulo="Aguardando devolução do viajante">Saldo a devolver: {brl(saldo)}.</Alerta><div className="mt-3"><Button onClick={() => confirmarDevolucao(sel.id)}>Confirmar devolução e encerrar</Button></div></Card>}
+        {sel.status === 'aguardando_acerto' && <Card><Alerta tom="pendente" titulo="Aguardando devolução do viajante">Saldo a devolver: {brl(saldo)}.</Alerta><div className="mt-3"><Button onClick={() => conf.pedir({ titulo: `Confirmar o recebimento de ${brl(saldo)}?`, texto: 'A viagem será encerrada e não poderá mais ser alterada.', rotuloOk: 'Confirmar e encerrar', acao: () => confirmarDevolucao(sel.id) })}>Confirmar devolução e encerrar</Button></div></Card>}
         <div className="grid gap-4 lg:grid-cols-[260px_1fr_320px]">
           <Card className="p-0">
             <ul className="divide-y divide-linha" aria-label="Despesas">
@@ -72,7 +73,7 @@ export default function Conferencia() {
         </div>
         <div className="grid gap-3 border-t border-linha pt-3 md:grid-cols-[1fr_auto] md:items-center">
           <FinancialSummary v={sel} />
-          {conferindo && <div className="flex flex-col gap-1"><Button disabled={naoConferidas > 0} onClick={() => concluirConferencia(sel.id)}>Concluir conferência</Button>{naoConferidas > 0 && <span className="text-xs text-muted">{naoConferidas} despesa(s) ainda sem decisão.</span>}<StatusBadge status={sel.status} /></div>}
+          {conferindo && <div className="flex flex-col gap-1"><Button disabled={naoConferidas > 0} onClick={() => conf.pedir({ titulo: 'Concluir a conferência?', texto: sel.despesas.some((x) => x.situacao === 'devolvida') ? 'Há despesa devolvida: a prestação volta ao viajante para correção.' : saldo > 0 ? `O viajante deverá devolver ${brl(saldo)}.` : saldo < 0 ? `A empresa reembolsará ${brl(-saldo)} e a viagem será encerrada.` : 'Sem saldo: a viagem será encerrada.', rotuloOk: 'Concluir', acao: () => concluirConferencia(sel.id) })}>Concluir conferência</Button>{naoConferidas > 0 && <span className="text-xs text-muted">{naoConferidas} despesa(s) ainda sem decisão.</span>}<StatusBadge status={sel.status} /></div>}
         </div>
         <ApprovalPanel historico={sel.historico} />
       </div>

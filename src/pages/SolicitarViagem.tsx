@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { brl, dataBR } from '../domain/formato'
 import { bloqueadoPorPrestacao, erroDatas, calcularEstimativa, exigeDiretoria, exigeJustificativaUrgencia, limiteAdiantamento, quemAprova, statusInicial, antecedenciaAerea, noitesDaViagem } from '../domain/regras'
+import { TRANSPORTE } from '../domain/status'
 import type { Trecho, Transporte } from '../domain/tipos'
 import { useStore, useUsuario, type NovaViagem } from '../store'
 import { Alerta, Button, Card, EstimativaLinhas, Field, inputCls, PageHeader, Tag, TripSegmentCard } from '../components/ui'
@@ -52,11 +53,17 @@ export default function SolicitarViagem() {
     set('adiantamento', Math.min(limite, pedido))
   }
 
-  const set = <K extends keyof NovaViagem>(k: K, v: NovaViagem[K]) => { setSalvo(false); setF((x) => ({ ...x, [k]: v })) }
+  const [mexeu, setMexeu] = useState(false)
+  const marcarFormSujo = useStore((s) => s.marcarFormSujo)
+  // formulário alterado e não salvo/enviado: sair da conta pede confirmação
+  useEffect(() => { marcarFormSujo(mexeu && !salvo) }, [mexeu, salvo, marcarFormSujo])
+  useEffect(() => () => marcarFormSujo(false), [marcarFormSujo])
+  const set = <K extends keyof NovaViagem>(k: K, v: NovaViagem[K]) => { setSalvo(false); setMexeu(true); setF((x) => ({ ...x, [k]: v })) }
   /** Ao mudar as datas, as noites são recalculadas (ida até volta); o viajante ainda pode ajustar no passo 3. */
   const mudarTrechos = (trechos: Trecho[]) => {
     const noites = noitesDaViagem(trechos)
     setSalvo(false)
+    setMexeu(true)
     setF((x) => ({ ...x, trechos, noites: noites ?? x.noites }))
   }
   const setT = (i: number, p: Partial<Trecho>) => mudarTrechos(f.trechos.map((t, j) => (j === i ? { ...t, ...p } : t)))
@@ -136,7 +143,7 @@ export default function SolicitarViagem() {
               {urgencia && (
                 <Alerta tom="pendente" titulo={`Urgência (RN01): aéreo com ${antec} dia(s) de antecedência`}>
                   São exigidos {politica.antecedenciaAereo} dias. Justifique a urgência para enviar.
-                  <textarea aria-label="Justificativa de urgência" className={inputCls + ' mt-2 h-20 bg-white py-2'} value={just} onChange={(e) => { setSalvo(false); setJust(e.target.value) }} placeholder="Justificativa obrigatória" />
+                  <textarea aria-label="Justificativa de urgência" className={inputCls + ' mt-2 h-20 bg-white py-2'} value={just} onChange={(e) => { setSalvo(false); setMexeu(true); setJust(e.target.value) }} placeholder="Justificativa obrigatória" />
                   {tentou && err.urgencia && <p className="mt-1 text-xs font-semibold text-[#A33B3B]">Escreva a justificativa (mín. 5 caracteres) para continuar.</p>}
                 </Alerta>
               )}
@@ -160,7 +167,7 @@ export default function SolicitarViagem() {
               <dl className="space-y-2 text-sm">
                 <div className="flex justify-between"><dt className="text-muted">Projeto</dt><dd>{projetos.find((p) => p.id === f.projetoId)?.codigo}</dd></div>
                 <div className="flex justify-between"><dt className="text-muted">Motivo</dt><dd className="max-w-[60%] text-right">{f.motivo}</dd></div>
-                {f.trechos.map((t, i) => <div key={t.id} className="flex justify-between"><dt className="text-muted">Trecho {i + 1}</dt><dd className="num">{t.origem} → {t.destino} · {t.data.split('-').reverse().join('/')} · {t.transporte}</dd></div>)}
+                {f.trechos.map((t, i) => <div key={t.id} className="flex justify-between"><dt className="text-muted">Trecho {i + 1}</dt><dd className="num">{t.origem} → {t.destino} · {t.data.split('-').reverse().join('/')} · {TRANSPORTE[t.transporte]}</dd></div>)}
                 <div className="flex justify-between"><dt className="text-muted">Adiantamento</dt><dd className="num">{brl(f.adiantamento)}</dd></div>
                 <div className="flex justify-between"><dt className="text-muted">Aprovação</dt><dd>{aprovadores.join(' → ') || 'Bloqueada'}</dd></div>
               </dl>

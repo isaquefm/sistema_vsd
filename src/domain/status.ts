@@ -1,4 +1,4 @@
-import type { Status } from './tipos'
+import type { Status, Transporte } from './tipos'
 
 export type Tom = 'ok' | 'andamento' | 'pendente' | 'reprovado' | 'cancelado'
 export const ORDEM: Status[] = [
@@ -48,3 +48,16 @@ export function resultadoConferencia(saldo: number, temPendenciaComprovante: boo
   if (temPendenciaComprovante) return 'devolvida'
   return saldo > 0 ? 'aguardando_acerto' : 'encerrada'
 }
+
+/** Linha do tempo principal (T05/T10): os desvios (devolução, reprovação) aparecem à parte. */
+export const ETAPAS = ['Aprovação', 'Reservas', 'Viagem', 'Prestação de contas', 'Conferência', 'Acerto'] as const
+const ETAPA_DO_STATUS: Record<Status, number> = {
+  aguardando_gestor: 0, aguardando_diretoria: 0, devolvida_ajuste: 0, aprovada: 1, reservas_emitidas: 2, em_viagem: 2,
+  aguardando_prestacao: 3, devolvida: 3, prestacao_enviada: 4, em_conferencia: 4, aguardando_acerto: 5, encerrada: ETAPAS.length, cancelada: -1,
+}
+const DESVIOS: Partial<Record<Status, string>> = { devolvida_ajuste: STATUS_INFO.devolvida_ajuste.rotulo, devolvida: STATUS_INFO.devolvida.rotulo, cancelada: STATUS_INFO.cancelada.rotulo }
+/** Etapa atual (ETAPAS.length = todas concluídas; -1 = fora da linha) e o desvio, se houver. */
+export const etapaDaViagem = (s: Status): { indice: number; desvio?: string } =>
+  DESVIOS[s] ? { indice: ETAPA_DO_STATUS[s], desvio: DESVIOS[s] } : { indice: ETAPA_DO_STATUS[s] }
+
+export const TRANSPORTE: Record<Transporte, string> = { aereo: 'Aéreo', rodoviario: 'Rodoviário', carro: 'Carro próprio' }

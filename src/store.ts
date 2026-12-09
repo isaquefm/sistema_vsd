@@ -23,6 +23,12 @@ interface Estado extends Dados {
   usuarioId: string | null
   carregado: boolean
   erro: string
+  /** Mensagem de sucesso (faixa verde) da última ação que muda status ou dinheiro. */
+  sucesso: string
+  /** Há formulário preenchido e não enviado: sair da conta pede confirmação. */
+  formSujo: boolean
+  marcarFormSujo: (sujo: boolean) => void
+  limparSucesso: () => void
   rascunho: NovaViagem | null
   entrar: (email: string, senha: string) => Promise<boolean>
   sair: (expirou?: boolean) => void
@@ -74,11 +80,12 @@ export const useStore = create<Estado>()(
   persist(
     (set, get) => {
       /** Executa a chamada, recarrega os dados e guarda o erro para a faixa de aviso. */
-      const acao = async (fn: () => Promise<unknown>): Promise<boolean> => {
+      const acao = async (fn: () => Promise<unknown>, ok = ''): Promise<boolean> => {
         try {
-          set({ erro: '' })
+          set({ erro: '', sucesso: '' })
           await fn()
           await get().carregar()
+          if (ok) set({ sucesso: ok })
           return true
         } catch (e) {
           set({ erro: msg(e) })
@@ -87,7 +94,9 @@ export const useStore = create<Estado>()(
       }
       const v = (id: string) => `/viagens/${encodeURIComponent(id)}`
       return {
-        ...vazio, token: null, usuarioId: null, carregado: false, erro: '', rascunho: null,
+        ...vazio, token: null, usuarioId: null, carregado: false, erro: '', sucesso: '', formSujo: false, rascunho: null,
+        marcarFormSujo: (formSujo) => { if (get().formSujo !== formSujo) set({ formSujo }) },
+        limparSucesso: () => set({ sucesso: '' }),
         entrar: async (email, senha) => {
           try {
             const r = await api<{ token: string; usuario: Usuario }>('POST', '/auth/login', { email, senha })
@@ -101,7 +110,7 @@ export const useStore = create<Estado>()(
         },
         sair: (expirou) => {
           configurarApi(null, () => {})
-          set({ ...vazio, token: null, usuarioId: null, carregado: false, erro: expirou ? 'Sua sessão expirou. Entre novamente.' : '' })
+          set({ ...vazio, token: null, usuarioId: null, carregado: false, sucesso: '', formSujo: false, erro: expirou ? 'Sua sessão expirou. Entre novamente.' : '' })
         },
         carregar: async () => {
           try {
@@ -118,27 +127,27 @@ export const useStore = create<Estado>()(
         salvarRascunho: (rascunho) => set({ rascunho }),
         criarViagem: async (n) => {
           let id: string | null = null
-          const ok = await acao(async () => { id = (await api<Viagem>('POST', '/viagens', n)).id })
-          if (ok) set({ rascunho: null })
+          const ok = await acao(async () => { id = (await api<Viagem>('POST', '/viagens', n)).id }, 'Solicitação enviada para aprovação.')
+          if (ok) set({ rascunho: null, formSujo: false })
           return ok ? id : null
         },
-        reenviarSolicitacao: (id, n) => acao(() => api('PUT', v(id), n)),
-        decidir: (id, aprovar, comentario) => acao(() => api('POST', `${v(id)}/decisao`, { aprovar, comentario })),
-        devolverParaAjuste: (id, comentario) => acao(() => api('POST', `${v(id)}/devolucao-ajuste`, { comentario })),
-        cancelar: (id, motivo) => acao(() => api('POST', `${v(id)}/cancelamento`, { motivo })),
+        reenviarSolicitacao: async (id, n) => { const ok = await acao(() => api('PUT', v(id), n), 'Solicitação corrigida e reenviada.'); if (ok) set({ formSujo: false }); return ok },
+        decidir: (id, aprovar, comentario) => acao(() => api('POST', `${v(id)}/decisao`, { aprovar, comentario }), aprovar ? 'Viagem aprovada.' : 'Viagem reprovada. O viajante foi avisado.'),
+        devolverParaAjuste: (id, comentario) => acao(() => api('POST', `${v(id)}/devolucao-ajuste`, { comentario }), 'Solicitação devolvida para ajuste.'),
+        cancelar: (id, motivo) => acao(() => api('POST', `${v(id)}/cancelamento`, { motivo }), 'Viagem cancelada.'),
         salvarReserva: (id, r) => acao(() => api('PUT', `${v(id)}/reservas/${encodeURIComponent(r.id)}`, r)),
-        emitirReservas: (id) => acao(() => api('POST', `${v(id)}/reservas/emissao`)),
-        liberarAdiantamento: (id) => acao(() => api('POST', `${v(id)}/adiantamento`)),
-        iniciarViagem: (id) => acao(() => api('POST', `${v(id)}/inicio`)),
-        registrarRetorno: (id) => acao(() => api('POST', `${v(id)}/retorno`)),
+        emitirReservas: (id) => acao(() => api('POST', `${v(id)}/reservas/emissao`), 'Reservas emitidas. O viajante e o financeiro foram avisados.'),
+        liberarAdiantamento: (id) => acao(() => api('POST', `${v(id)}/adiantamento`), 'Adiantamento liberado. O viajante foi avisado.'),
+        iniciarViagem: (id) => acao(() => api('POST', `${v(id)}/inicio`), 'Viagem iniciada. Boa viagem!'),
+        registrarRetorno: (id) => acao(() => api('POST', `${v(id)}/retorno`), `Retorno registrado. Preste contas em até ${get().politica.prazoPrestacaoDiasUteis} dias úteis.`),
         lancarDespesa: (id, d, arquivo) => acao(() => api('POST', `${v(id)}/despesas`, form({ categoria: d.categoria, data: d.data, valor: d.valor, descricao: d.descricao, km: d.km }, arquivo))),
         anexarComprovante: (id, despesaId, arquivo) => acao(() => api('POST', `${v(id)}/despesas/${encodeURIComponent(despesaId)}/comprovante`, form({}, arquivo))),
         removerDespesa: (id, despesaId) => acao(() => api('DELETE', `${v(id)}/despesas/${encodeURIComponent(despesaId)}`)),
-        enviarPrestacao: (id) => acao(() => api('POST', `${v(id)}/prestacao`)),
+        enviarPrestacao: (id) => acao(() => api('POST', `${v(id)}/prestacao`), 'Prestação de contas enviada ao financeiro.'),
         iniciarConferencia: (id) => acao(() => api('POST', `${v(id)}/conferencia`)),
         conferir: (id, despesaId, a, glosa, justificativa) => acao(() => api('POST', `${v(id)}/despesas/${encodeURIComponent(despesaId)}/conferencia`, { acao: a, glosa, justificativa })),
-        concluirConferencia: (id) => acao(() => api('POST', `${v(id)}/conferencia/conclusao`)),
-        confirmarDevolucao: (id) => acao(() => api('POST', `${v(id)}/acerto`)),
+        concluirConferencia: (id) => acao(() => api('POST', `${v(id)}/conferencia/conclusao`), 'Conferência concluída. O viajante foi avisado do resultado.'),
+        confirmarDevolucao: (id) => acao(() => api('POST', `${v(id)}/acerto`), 'Devolução confirmada: viagem encerrada.'),
         marcarLidas: () => acao(() => api('POST', '/notificacoes/lidas')),
         salvarUsuario: (u, senha) => acao(() => api('PUT', `/usuarios/${encodeURIComponent(u.id)}`, { ...u, senha: senha || undefined })),
         salvarSetor: (s) => acao(() => api('PUT', `/setores/${encodeURIComponent(s.id)}`, s)),

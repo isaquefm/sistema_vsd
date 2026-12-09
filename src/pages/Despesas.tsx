@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { brl, dataBR, somaDias } from '../domain/formato'
-import { calcularKm, dataIda, dataVolta, erroDataDespesa, foraDoPeriodo, diasUteisApos, despesasSemComprovante, exigeComprovante, podeEnviarPrestacao } from '../domain/regras'
+import { calcularKm, dataIda, dataVolta, erroDataDespesa, foraDoPeriodo, diasUteisApos, despesasSemComprovante, exigeComprovante, podeEnviarPrestacao, totalLancado } from '../domain/regras'
 import type { Categoria } from '../domain/tipos'
 import { AnexarComprovante } from '../components/Comprovante'
 import { useStore, useUsuario } from '../store'
-import { Alerta, Button, Card, DeadlineProgress, EmptyState, ExpenseTable, Field, FinancialSummary, inputCls, PageHeader, StatusBadge, Tag, TripHeader } from '../components/ui'
+import { Alerta, Button, Card, DeadlineProgress, EmptyState, ExpenseTable, Field, FinancialSummary, inputCls, PageHeader, StatusBadge, Tag, TripHeader, useConfirmacao } from '../components/ui'
 
 const CATS: Categoria[] = ['Passagem aérea', 'Hospedagem', 'Alimentação', 'Transporte local', 'Outros', 'Despesa pessoal']
 
@@ -29,6 +29,11 @@ function Prestacao() {
   const [arq, setArq] = useState<File | null>(null)
   const [km, setKm] = useState('')
   const [erro, setErro] = useState('')
+  const marcarFormSujo = useStore((s) => s.marcarFormSujo)
+  const sujo = !!(valor || desc.trim() || km || arq)
+  useEffect(() => { marcarFormSujo(sujo) }, [sujo, marcarFormSujo])
+  useEffect(() => () => marcarFormSujo(false), [marcarFormSujo])
+  const conf = useConfirmacao()
   if (!sel) return (<><PageHeader titulo="Prestação de contas" /><EmptyState titulo="Nada pendente" texto="Quando você registrar o retorno de uma viagem, a prestação aparece aqui." /></>)
   const editavel = sel.status === 'aguardando_prestacao' || sel.status === 'devolvida'
   const usados = sel.dataRetorno ? diasUteisApos(sel.dataRetorno, hoje) : 0
@@ -102,7 +107,8 @@ function Prestacao() {
             {editavel && (
               <Card>
                 {faltam > 0 && <p className="mb-2 text-sm font-medium text-[#A33B3B]" role="alert">{faltam} lançamento(s) sem comprovante.</p>}
-                <Button className="w-full" disabled={!podeEnviarPrestacao(sel, categorias)} onClick={async () => { if (await enviarPrestacao(sel.id)) nav('/') }}>Enviar prestação</Button>
+                <Button className="w-full" disabled={!podeEnviarPrestacao(sel, categorias)} onClick={() => conf.pedir({ titulo: 'Enviar a prestação de contas?', texto: `${sel.despesas.length} lançamento(s), ${brl(totalLancado(sel))} no total. Depois do envio, só o financeiro altera; você é avisado do resultado.`, rotuloOk: 'Enviar prestação', acao: async () => { if (await enviarPrestacao(sel.id)) nav('/') } })}>Enviar prestação</Button>
+                {conf.dialogo}
                 {sel.despesas.length === 0 && <p className="mt-2 text-xs text-muted">Lance ao menos uma despesa.</p>}
               </Card>
             )}
