@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   aplicarGlosasAutomaticas, erroDatas, filtrarHistorico, podeDevolverParaAjuste, csvCustosPorCliente, custoPorCliente, custoPorProjeto, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
-  exigeJustificativaUrgencia, rotuloSituacao, foraDoPeriodo, noitesDaViagem, prazoAprovacao, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
+  exigeJustificativaUrgencia, excessoReserva, rotuloSituacao, foraDoPeriodo, noitesDaViagem, prazoAprovacao, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
 import { agoraDemo } from './formato'
 import { podeAcessar } from './permissoes'
@@ -247,5 +247,12 @@ describe('textos da conferência', () => {
     expect(rotuloSituacao(d({}))).toBe('a conferir')
     expect(rotuloSituacao(d({ situacao: 'glosada', aceito: 60, glosa: 40 }))).toBe('aceita com glosa parcial')
     expect(rotuloSituacao(d({ situacao: 'glosada', aceito: 0, glosa: 100 }))).toBe('glosada (100%)')
+  })
+})
+
+describe('fase 2 – adiantamento e excesso de reserva', () => {
+  it('reserva acima da tolerância da política', () => {
+    expect(excessoReserva({ valor: 1595, estimado: 1450 })).toBe(0) // 10%: dentro
+    expect(excessoReserva({ valor: 1890, estimado: 1450 })).toBe(440)
   })
 })

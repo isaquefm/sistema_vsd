@@ -94,7 +94,7 @@ function montarViagem(db: DB, r: Linha): Viagem {
     trechos: all(db, 'SELECT * FROM trechos WHERE viagem_id = ? ORDER BY ordem', id).map((t) => ({ id: s(t.id), origem: s(t.origem), destino: s(t.destino), data: s(t.data), transporte: s(t.transporte) as Transporte })),
     reservas: all(db, 'SELECT * FROM reservas WHERE viagem_id = ? ORDER BY rowid', id).map((x): Reserva => ({
       id: s(x.id), tipo: s(x.tipo) as Reserva['tipo'], descricao: s(x.descricao), fornecedor: s(x.fornecedor), localizador: s(x.localizador),
-      valor: n(x.valor), estimado: n(x.estimado), voucher: opt(x.voucher), emitida: !!x.emitida,
+      valor: n(x.valor), estimado: n(x.estimado), voucher: opt(x.voucher), emitida: !!x.emitida, justificativa: opt(x.justificativa),
     })),
     despesas: all(db, 'SELECT * FROM despesas WHERE viagem_id = ? ORDER BY ordem', id).map((d): Despesa => ({
       id: s(d.id), categoria: s(d.categoria) as Categoria, data: s(d.data), valor: n(d.valor), descricao: s(d.descricao), comprovante: opt(d.comprovante),
@@ -127,8 +127,8 @@ export function salvarViagem(db: DB, x: Viagem) {
   for (const t of ['trechos', 'reservas', 'despesas']) run(db, `DELETE FROM ${t} WHERE viagem_id = ?`, x.id)
   x.trechos.forEach((t, i) => run(db, 'INSERT INTO trechos (id, viagem_id, ordem, origem, destino, data, transporte) VALUES (?, ?, ?, ?, ?, ?, ?)', t.id, x.id, i, t.origem, t.destino, t.data, t.transporte))
   for (const r of x.reservas)
-    run(db, 'INSERT INTO reservas (id, viagem_id, tipo, descricao, fornecedor, localizador, valor, estimado, voucher, emitida) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      r.id, x.id, r.tipo, r.descricao, r.fornecedor, r.localizador, r.valor, r.estimado, r.voucher, r.emitida)
+    run(db, 'INSERT INTO reservas (id, viagem_id, tipo, descricao, fornecedor, localizador, valor, estimado, voucher, emitida, justificativa) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      r.id, x.id, r.tipo, r.descricao, r.fornecedor, r.localizador, r.valor, r.estimado, r.voucher, r.emitida, r.justificativa)
   x.despesas.forEach((d, i) => run(db, `INSERT INTO despesas (id, viagem_id, ordem, categoria, data, valor, descricao, comprovante, km, situacao, aceito, glosa, glosa_automatica, justificativa)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, d.id, x.id, i, d.categoria, d.data, d.valor, d.descricao, d.comprovante, d.km, d.situacao, d.aceito, d.glosa, d.glosaAutomatica ?? 0, d.justificativa))
   const gravados = n(get(db, 'SELECT COUNT(*) AS c FROM eventos WHERE viagem_id = ?', x.id)!.c)

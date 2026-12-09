@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { brl } from '../domain/formato'
-import { limiteAdiantamento } from '../domain/regras'
+import { excessoReserva, limiteAdiantamento } from '../domain/regras'
 import type { Reserva } from '../domain/tipos'
 import { useStore, useUsuario } from '../store'
 import { Alerta, Button, Card, EmptyState, inputCls, PageHeader, StatusBadge, Tag, TripHeader } from '../components/ui'
@@ -61,7 +61,10 @@ export default function Reservas() {
 
 function LinhaReserva({ r, editavel, onSalvar }: { r: Reserva; editavel: boolean; onSalvar: (r: Reserva) => void }) {
   const [x, setX] = useState(r)
+  const politica = useStore((s) => s.politica)
   const acima = x.valor > x.estimado && x.valor > 0
+  const excesso = excessoReserva(x, politica)
+  const faltaJust = excesso > 0 && (x.justificativa ?? '').trim().length < 5
   return (
     <div className="rounded-lg border border-linha p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -74,12 +77,18 @@ function LinhaReserva({ r, editavel, onSalvar }: { r: Reserva; editavel: boolean
         <input aria-label="Valor reservado" type="number" min={0} step="0.01" placeholder="Reservado" disabled={!editavel} className={inputCls + ' num'} value={x.valor || ''} onChange={(e) => setX({ ...x, valor: Number(e.target.value) })} />
         <p className="num flex items-center text-sm text-muted">Estimado: {brl(x.estimado)}</p>
       </div>
-      {acima && <p className="mt-2 text-xs font-medium text-[#7A5A12]" role="alert">⚠ Reservado acima da estimativa em {brl(x.valor - x.estimado)}.</p>}
+      {acima && !excesso && <p className="mt-2 text-xs font-medium text-[#7A5A12]" role="alert">⚠ Reservado acima da estimativa em {brl(x.valor - x.estimado)} (dentro da tolerância de {Math.round(politica.toleranciaReserva * 100)}%).</p>}
+      {excesso > 0 && (
+        <div className="mt-2"><Alerta tom="reprovado" titulo={`${brl(excesso)} acima da estimativa (tolerância ${Math.round(politica.toleranciaReserva * 100)}%)`}>
+          Justifique para emitir. O gestor é avisado e a justificativa fica no histórico.
+          <textarea aria-label="Justificativa do excesso" disabled={!editavel} className={inputCls + ' mt-2 h-16 bg-white py-2'} value={x.justificativa ?? ''} onChange={(e) => setX({ ...x, justificativa: e.target.value })} />
+        </Alerta></div>
+      )}
       {editavel && (
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <label className="cursor-pointer text-xs font-semibold text-teal-700 underline">{x.voucher ? `Voucher: ${x.voucher}` : 'Anexar voucher'}
             <input type="file" className="sr-only" onChange={(e) => e.target.files?.[0] && setX({ ...x, voucher: e.target.files[0].name })} /></label>
-          <Button variante="secundario" className="h-8 px-3 text-xs" disabled={!x.fornecedor || !x.localizador || !x.valor} onClick={() => onSalvar({ ...x, emitida: true })}>{r.emitida ? 'Atualizar' : 'Registrar e emitir'}</Button>
+          <Button variante="secundario" className="h-8 px-3 text-xs" disabled={!x.fornecedor || !x.localizador || !x.valor || faltaJust} onClick={() => onSalvar({ ...x, emitida: true })}>{r.emitida ? 'Atualizar' : 'Registrar e emitir'}</Button>
         </div>
       )}
     </div>

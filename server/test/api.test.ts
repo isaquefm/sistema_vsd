@@ -143,3 +143,32 @@ describe('Prestação de contas, conferência e acerto', () => {
     expect(r.body.historico.at(-1).comentario).toBe('Saldo -332.00')
   })
 })
+
+describe('fase 2 – reserva acima da estimativa e banco antigo', () => {
+  beforeEach(async () => {
+    db = abrirBanco(':memory:')
+    app = criarApp(db, { pastaUploads: fs.mkdtempSync(path.join(os.tmpdir(), 'svd-')) })
+    for (const q of ['carlos', 'paula'] as Quem[]) await entrar(q)
+  })
+  it('a justificativa do excesso fica gravada e o gestor é avisado', async () => {
+    const v = (await como('paula').get('/api/viagens/v112')).body
+    const r = v.reservas[0]
+    const emitir = (body: object) => como('paula').put(`/api/viagens/v112/reservas/${r.id}`, { ...r, fornecedor: 'LATAM', localizador: 'AB1', valor: r.estimado + 440, emitida: true, ...body })
+    expect((await emitir({})).status).toBe(422)
+    const ok = await emitir({ justificativa: 'Só restava tarifa flexível' })
+    expect(ok.status).toBe(200)
+    expect((await como('paula').get('/api/viagens/v112')).body.reservas[0].justificativa).toBe('Só restava tarifa flexível')
+    expect((await como('carlos').get('/api/notificacoes')).body.some((n: { texto: string }) => n.texto.includes('acima da estimativa'))).toBe(true)
+  })
+  it('banco criado antes das colunas novas é migrado ao abrir', () => {
+    const arq = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'svd-db-')), 'antigo.db')
+    const antigo = abrirBanco(arq)
+    antigo.exec('ALTER TABLE reservas DROP COLUMN justificativa; ALTER TABLE politica DROP COLUMN tolerancia_reserva')
+    antigo.close()
+    const novo = abrirBanco(arq)
+    const cols = (t: string) => (novo.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name)
+    expect(cols('reservas')).toContain('justificativa')
+    expect(cols('politica')).toContain('tolerancia_reserva')
+    novo.close()
+  })
+})

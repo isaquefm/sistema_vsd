@@ -39,7 +39,18 @@ export default function SolicitarViagem() {
   const limite = limiteAdiantamento(est, politica)
   const aprovadores = quemAprova(u.perfil, est.total, f.internacional, politica)
   const fora = exigeDiretoria(est.total, f.internacional, politica)
-  useEffect(() => { if (f.adiantamento > limite) setF((x) => ({ ...x, adiantamento: limite })) }, [limite, f.adiantamento])
+  const [avisoAdi, setAvisoAdi] = useState('')
+  // RN04: se o limite cair (menos noites, sem alimentação…), o adiantamento acompanha, com aviso
+  useEffect(() => {
+    if (f.adiantamento <= limite) return
+    setF((x) => ({ ...x, adiantamento: limite }))
+    setAvisoAdi(`O limite mudou para ${brl(limite)} com as alterações; o adiantamento foi ajustado.`)
+  }, [limite, f.adiantamento])
+  const mudarAdiantamento = (valor: number) => {
+    const pedido = Math.max(0, valor || 0)
+    setAvisoAdi(pedido > limite ? `Você pediu ${brl(pedido)}, mas o máximo é ${brl(limite)} (RN04). O valor foi ajustado para o limite.` : '')
+    set('adiantamento', Math.min(limite, pedido))
+  }
 
   const set = <K extends keyof NovaViagem>(k: K, v: NovaViagem[K]) => { setSalvo(false); setF((x) => ({ ...x, [k]: v })) }
   /** Ao mudar as datas, as noites são recalculadas (ida até volta); o viajante ainda pode ajustar no passo 3. */
@@ -61,7 +72,7 @@ export default function SolicitarViagem() {
   const proximo = () => {
     setTentou(true)
     if (passo === 0 && err.dados) return
-    if (passo === 1 && err.trechos) return
+    if (passo === 1 && (err.trechos || err.urgencia)) return
     setTentou(false)
     setPasso(passo + 1)
   }
@@ -78,7 +89,8 @@ export default function SolicitarViagem() {
     <>
       <PageHeader titulo={emAjuste ? `Corrigir solicitação ${emAjuste.numero}` : 'Solicitar viagem'} sub="Preencha em 4 passos. A estimativa e o fluxo de aprovação são calculados automaticamente." />
       {pedidoAjuste && <div className="mb-4"><Alerta tom="pendente" titulo={`Devolvida para ajuste por ${pedidoAjuste.quem} (${pedidoAjuste.perfil})`}>{pedidoAjuste.comentario}</Alerta></div>}
-      {bloqueios.length > 0 && <div className="mb-4"><Alerta tom="reprovado" titulo="Solicitação bloqueada (RN05)">Prestação de contas vencida em {bloqueios.map((b) => b.numero).join(', ')}. Regularize em Minhas pendências.</Alerta></div>}
+      {bloqueios.length > 0 && <div className="mb-4"><Alerta tom="reprovado" titulo="Solicitação bloqueada (RN05)">Prestação de contas vencida em {bloqueios.map((b) => b.numero).join(', ')}. O formulário fica liberado assim que você enviar a prestação.
+        <div className="mt-2"><Button onClick={() => nav(`/despesas?v=${bloqueios[0].id}`)}>Prestar contas agora</Button></div></Alerta></div>}
       {'bloqueado' in destino && <div className="mb-4"><Alerta tom="reprovado" titulo="Regra em aberto">{destino.bloqueado}</Alerta></div>}
       <ol className="mb-6 flex flex-wrap gap-2" aria-label="Passos">
         {PASSOS.map((p, i) => (
@@ -88,7 +100,7 @@ export default function SolicitarViagem() {
         ))}
       </ol>
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        <fieldset disabled={bloqueado} className={`min-w-0 space-y-4 lg:col-span-2 ${bloqueado ? 'opacity-60' : ''}`} aria-label="Formulário da solicitação">
           {passo === 0 && (
             <Card titulo="Dados da viagem">
               <div className="space-y-4">
@@ -124,7 +136,8 @@ export default function SolicitarViagem() {
               {urgencia && (
                 <Alerta tom="pendente" titulo={`Urgência (RN01): aéreo com ${antec} dia(s) de antecedência`}>
                   São exigidos {politica.antecedenciaAereo} dias. Justifique a urgência para enviar.
-                  <textarea aria-label="Justificativa de urgência" className={inputCls + ' mt-2 h-20 bg-white py-2'} value={just} onChange={(e) => setJust(e.target.value)} placeholder="Justificativa obrigatória" />
+                  <textarea aria-label="Justificativa de urgência" className={inputCls + ' mt-2 h-20 bg-white py-2'} value={just} onChange={(e) => { setSalvo(false); setJust(e.target.value) }} placeholder="Justificativa obrigatória" />
+                  {tentou && err.urgencia && <p className="mt-1 text-xs font-semibold text-[#A33B3B]">Escreva a justificativa (mín. 5 caracteres) para continuar.</p>}
                 </Alerta>
               )}
             </div>
@@ -136,8 +149,9 @@ export default function SolicitarViagem() {
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={f.comAlimentacao} onChange={(e) => set('comAlimentacao', e.target.checked)} /> Alimentação</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={f.comTransporteLocal} onChange={(e) => set('comTransporteLocal', e.target.checked)} /> Transporte local</label>
                 <Field label="Adiantamento (R$)" dica={`Máximo ${brl(limite)} = 80% de alimentação + transporte local (RN04).`}>
-                  <input type="number" min={0} max={limite} step="0.01" className={inputCls + ' num'} value={f.adiantamento} onChange={(e) => set('adiantamento', Math.min(limite, Math.max(0, Number(e.target.value))))} />
+                  <input type="number" min={0} step="0.01" className={inputCls + ' num'} value={f.adiantamento} onChange={(e) => mudarAdiantamento(Number(e.target.value))} />
                 </Field>
+                {avisoAdi && <Alerta tom="pendente">{avisoAdi}</Alerta>}
               </div>
             </Card>
           )}
@@ -162,7 +176,7 @@ export default function SolicitarViagem() {
             </div>
             {passo < 3 ? <Button onClick={proximo}>Continuar</Button> : <Button onClick={() => void enviar()} disabled={bloqueado}>{emAjuste ? 'Reenviar solicitação' : 'Enviar solicitação'}</Button>}
           </div>
-        </div>
+        </fieldset>
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <Card titulo="Estimativa automática">
             <Tag tom="cancelado">Estimado — ainda não reservado</Tag>

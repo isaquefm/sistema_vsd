@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { brl, dataBR } from '../domain/formato'
-import { exigeDiretoria, prazoAprovacao } from '../domain/regras'
+import { bloqueadoPorPrestacao, exigeDiretoria, limiteAdiantamento, prazoAprovacao } from '../domain/regras'
 import { useStore, useUsuario } from '../store'
 import {
   Alerta, ApprovalPanel, Button, Card, ConfirmDialog, EmptyState, EstimativaLinhas, Field, inputCls, PageHeader, StatusBadge, Tag, TripHeader,
@@ -19,6 +19,7 @@ export default function Aprovacoes() {
   const sel = fila.find((v) => v.id === params.get('v')) ?? fila[0]
   const nome = (id: string) => usuarios.find((x) => x.id === id)?.nome ?? ''
   const proprio = sel?.viajanteId === u.id
+  const vencidas = sel ? bloqueadoPorPrestacao(viagens, sel.viajanteId, hoje, politica) : []
 
   const concluir = async () => {
     if (!sel || !acao) return
@@ -51,13 +52,16 @@ export default function Aprovacoes() {
             <div className="space-y-4 pb-24">
               <TripHeader v={sel} viajante={nome(sel.viajanteId)} projeto={projetos.find((p) => p.id === sel.projetoId)?.codigo} />
               {sel.justificativaUrgencia && <Alerta titulo="Justificativa de urgência (RN01)">{sel.justificativaUrgencia}</Alerta>}
+              {vencidas.length > 0 && <Alerta tom="reprovado" titulo="O viajante tem prestação de contas vencida (RN05)">{vencidas.map((x) => x.numero).join(', ')}. Considere isso antes de aprovar.</Alerta>}
               <div className="grid gap-4 md:grid-cols-2">
                 <Card titulo="Roteiro">
                   <ul className="space-y-1.5 text-sm">{sel.trechos.map((t) => <li key={t.id} className="flex justify-between gap-2"><span>{t.origem} → {t.destino}</span><span className="num">{dataBR(t.data)}</span></li>)}</ul>
                   <p className="mt-3 text-sm text-muted">{sel.motivo}</p>
                   {sel.internacional && <div className="mt-2"><Tag tom="andamento">Internacional</Tag></div>}
                 </Card>
-                <Card titulo="Estimativa"><Tag tom="cancelado">Estimado</Tag><div className="mt-2"><EstimativaLinhas e={sel.estimativa} /></div></Card>
+                <Card titulo="Estimativa"><Tag tom="cancelado">Estimado</Tag><div className="mt-2"><EstimativaLinhas e={sel.estimativa} /></div>
+                  <p className="mt-3 flex justify-between border-t border-linha pt-3 text-sm"><span className="font-semibold">Adiantamento pedido</span><span className="num font-semibold">{brl(sel.adiantamentoSolicitado)}</span></p>
+                  <p className="num text-xs text-muted">Limite RN04: {brl(limiteAdiantamento(sel.estimativa, politica))}</p></Card>
               </div>
               <ApprovalPanel historico={sel.historico} />
               <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t border-linha bg-white p-4 md:-mx-0 md:rounded-[10px] md:border">

@@ -1,6 +1,6 @@
 import { dataBR, diffDias, somaDias, somaDiasUteis } from './formato'
 import { POLITICA, type Politica } from './politica'
-import type { Categoria, CategoriaCfg, Despesa, Estimativa, Evento, Perfil, Projeto, Status, Trecho, Viagem } from './tipos'
+import type { Categoria, CategoriaCfg, Despesa, Reserva, Estimativa, Evento, Perfil, Projeto, Status, Trecho, Viagem } from './tipos'
 
 /** RN01 – dias de antecedência da primeira viagem aérea (null se não há trecho aéreo). */
 export function antecedenciaAerea(trechos: Trecho[], hoje: string): number | null {
@@ -245,4 +245,10 @@ export function rotuloSituacao(d: Pick<Despesa, 'situacao' | 'aceito'>): string 
   if (d.situacao === 'lancada') return 'a conferir'
   if (d.situacao === 'glosada') return d.aceito > 0 ? 'aceita com glosa parcial' : 'glosada (100%)'
   return d.situacao
+}
+
+/** Reserva acima da estimativa além da tolerância da política: devolve o excesso total (0 se dentro). */
+export function excessoReserva(r: Pick<Reserva, 'valor' | 'estimado'>, pol: Politica = POLITICA): number {
+  const teto = r.estimado * (1 + pol.toleranciaReserva)
+  return r.valor - teto > 0.005 ? r2(r.valor - r.estimado) : 0
 }

@@ -95,7 +95,8 @@ export function DetalheViagem() {
           {v.reservas.length > 0 && (
             <Card titulo="Reservas">
               <ul className="space-y-1 text-sm">
-                {v.reservas.map((r) => <li key={r.id} className="flex justify-between gap-2"><span>{r.tipo}: {r.descricao} {r.localizador && <span className="num text-muted">({r.localizador})</span>}</span><span className="num">{r.emitida ? brl(r.valor) : 'pendente'}</span></li>)}
+                {v.reservas.map((r) => <li key={r.id}><div className="flex justify-between gap-2"><span>{r.tipo}: {r.descricao} {r.localizador && <span className="num text-muted">({r.localizador})</span>}</span><span className="num">{r.emitida ? brl(r.valor) : 'pendente'}</span></div>
+                  {r.justificativa && <p className="text-xs text-[#7A5A12]">Acima da estimativa ({brl(r.estimado)}): {r.justificativa}</p>}</li>)}
               </ul>
             </Card>
           )}

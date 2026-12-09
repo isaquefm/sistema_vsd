@@ -56,13 +56,15 @@ interface Def {
 function mk(d: Def): Viagem {
   const internacional = !!d.internacional
   const estimativa = calcularEstimativa({ trechos: d.trechos, noites: d.noites, internacional, comAlimentacao: true, comTransporteLocal: true })
-  const reservas = d.emitidas
+  // aprovada: reservas criadas pela aprovação, ainda pendentes; emitidas: já com fornecedor e valor
+  const pendentes = d.status === 'aprovada'
+  const reservas = d.emitidas || pendentes
     ? [
         ...d.trechos.filter((t) => t.transporte === 'aereo').map((t, i) => ({
-          id: `r${d.n}${i}`, tipo: 'Passagem' as const, descricao: `${t.origem} → ${t.destino}`, fornecedor: 'LATAM', localizador: `XK${d.n}${i}Q`,
-          valor: internacional ? 6500 : 1450, estimado: internacional ? 6500 : 1450, emitida: true,
+          id: `r${d.n}${i}`, tipo: 'Passagem' as const, descricao: `${t.origem} → ${t.destino}`, fornecedor: pendentes ? '' : 'LATAM', localizador: pendentes ? '' : `XK${d.n}${i}Q`,
+          valor: pendentes ? 0 : internacional ? 6500 : 1450, estimado: internacional ? 6500 : 1450, emitida: !pendentes,
         })),
-        { id: `rh${d.n}`, tipo: 'Hospedagem' as const, descricao: `${d.noites} noites`, fornecedor: 'Hotel Central', localizador: `HC${d.n}`, valor: estimativa.hospedagem, estimado: estimativa.hospedagem, emitida: true },
+        { id: `rh${d.n}`, tipo: 'Hospedagem' as const, descricao: `${d.noites} noites`, fornecedor: pendentes ? '' : 'Hotel Central', localizador: pendentes ? '' : `HC${d.n}`, valor: pendentes ? 0 : estimativa.hospedagem, estimado: estimativa.hospedagem, emitida: !pendentes },
       ]
     : []
   return {

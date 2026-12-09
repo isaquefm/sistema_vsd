@@ -16,6 +16,8 @@ export interface Estimativa { passagem: number; hospedagem: number; alimentacao:
 export interface Reserva {
   id: string; tipo: 'Passagem' | 'Hospedagem'; descricao: string; fornecedor: string; localizador: string
   valor: number; estimado: number; voucher?: string; emitida: boolean
+  /** Obrigatória quando o valor passa da estimativa além da tolerância da política. */
+  justificativa?: string
 }
 
 export type Categoria = 'Passagem aérea' | 'Hospedagem' | 'Alimentação' | 'Transporte local' | 'Quilometragem' | 'Outros' | 'Despesa pessoal'

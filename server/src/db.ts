@@ -17,8 +17,22 @@ export function abrirBanco(arquivo = ARQUIVO_PADRAO, opcoes: { semente?: boolean
   if (novo) {
     db.exec(sql('schema.sql'))
     if (opcoes.semente ?? true) db.exec(sql('seed.sql'))
-  }
+  } else migrar(db)
   return db
+}
+
+/** Colunas acrescentadas depois da primeira versão: bancos antigos ganham com o valor padrão. */
+const COLUNAS_NOVAS: [tabela: string, coluna: string, definicao: string][] = [
+  ['politica', 'folga_despesa_dias', 'INTEGER NOT NULL DEFAULT 1'],
+  ['politica', 'prazo_aprovacao_dias_uteis', 'INTEGER NOT NULL DEFAULT 2'],
+  ['politica', 'tolerancia_reserva', 'REAL NOT NULL DEFAULT 0.1'],
+  ['reservas', 'justificativa', 'TEXT'],
+]
+function migrar(db: DB) {
+  for (const [t, c, def] of COLUNAS_NOVAS) {
+    const existe = (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).some((x) => x.name === c)
+    if (!existe) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`)
+  }
 }
 
 /** Executa em transação; se já houver uma aberta, participa dela. */

@@ -116,7 +116,8 @@ CREATE TABLE reservas (
   valor       REAL NOT NULL DEFAULT 0 CHECK (valor >= 0),
   estimado    REAL NOT NULL DEFAULT 0,
   voucher     TEXT,
-  emitida     INTEGER NOT NULL DEFAULT 0 CHECK (emitida IN (0, 1))
+  emitida     INTEGER NOT NULL DEFAULT 0 CHECK (emitida IN (0, 1)),
+  justificativa TEXT  -- obrigatória quando o valor passa da estimativa além da tolerância
 );
 
 CREATE TABLE despesas (

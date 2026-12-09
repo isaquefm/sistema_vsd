@@ -94,3 +94,18 @@ describe('fase 1 – datas da viagem', () => {
     expect(lanca('2026-11-20').viagem.despesas).toHaveLength(1)
   })
 })
+
+describe('fase 2 – reserva acima da estimativa', () => {
+  const r0 = () => viagem('v112').reservas.length ? viagem('v112') : F.decidir({ ...viagem('v112'), status: 'aguardando_gestor' }, ctx('u_carlos'), true).viagem
+  it('até 10% acima passa; mais que isso exige justificativa e avisa o gestor', () => {
+    const v = r0()
+    const r = v.reservas[0]
+    const emitir = (valor: number, justificativa?: string) => F.salvarReserva(v, ctx('u_paula'), { ...r, fornecedor: 'LATAM', localizador: 'AB1', valor, emitida: true, justificativa })
+    expect(emitir(r.estimado * 1.1).avisos).toHaveLength(0)
+    expect(() => emitir(r.estimado + 440)).toThrow(/justificativa/i)
+    const ok = emitir(r.estimado + 440, 'Tarifa subiu: só restava classe flexível')
+    expect(ok.viagem.reservas[0].justificativa).toContain('Tarifa')
+    expect(ok.avisos[0]).toMatchObject({ para: 'GES' })
+    expect(ok.auditar).toBe(true)
+  })
+})

@@ -7,7 +7,7 @@ import { dataBR } from './formato'
 import { podeCancelarViagem, podeSolicitar } from './permissoes'
 import type { Politica } from './politica'
 import {
-  aplicarGlosasAutomaticas, bloqueadoPorPrestacao, dataIda, dataVolta, erroDataDespesa, erroDatas, calcularEstimativa, calcularSaldo, decidirDespesa, exigeComprovante,
+  aplicarGlosasAutomaticas, excessoReserva, bloqueadoPorPrestacao, dataIda, dataVolta, erroDataDespesa, erroDatas, calcularEstimativa, calcularSaldo, decidirDespesa, exigeComprovante,
   exigeJustificativaUrgencia, limiteAdiantamento, podeDevolverParaAjuste, podeEnviarPrestacao, proximoStatusAposGestor,
   statusInicial, totalAceito, type AcaoConferencia,
 } from './regras'
@@ -141,7 +141,16 @@ export function salvarReserva(v: Viagem, c: Ctx, r: Reserva): Resultado {
   emStatus(v, 'aprovada')
   exigir(v.reservas.some((x) => x.id === r.id), 'Reserva não encontrada.')
   exigir(!r.emitida || (!!r.fornecedor && !!r.localizador && r.valor > 0), 'Informe fornecedor, localizador e valor para emitir.')
-  return mudar(v, c, { reservas: v.reservas.map((x) => (x.id === r.id ? r : x)) }, `Reserva atualizada (${r.descricao})`, undefined, [], false)
+  const orig = v.reservas.find((x) => x.id === r.id)!
+  const reserva: Reserva = { ...r, estimado: orig.estimado, descricao: orig.descricao, tipo: orig.tipo } // estimativa não muda pela tela
+  const excesso = excessoReserva(reserva, c.politica)
+  if (excesso > 0) {
+    exigir((reserva.justificativa ?? '').trim().length >= 5,
+      `Reserva ${(excesso).toFixed(2)} acima da estimativa (tolerância ${Math.round(c.politica.toleranciaReserva * 100)}%): informe a justificativa.`)
+    return mudar(v, c, { reservas: v.reservas.map((x) => (x.id === r.id ? reserva : x)) }, `Reserva acima da estimativa (${r.descricao}): +R$ ${excesso.toFixed(2)}`, reserva.justificativa,
+      [{ para: 'GES', texto: `reserva R$ ${excesso.toFixed(2)} acima da estimativa: ${reserva.justificativa}`, rota: `/viagens/${v.id}` }])
+  }
+  return mudar(v, c, { reservas: v.reservas.map((x) => (x.id === r.id ? { ...reserva, justificativa: undefined } : x)) }, `Reserva atualizada (${r.descricao})`, undefined, [], false)
 }
 
 export function emitirReservas(v: Viagem, c: Ctx): Resultado {
