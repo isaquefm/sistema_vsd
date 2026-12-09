@@ -28,6 +28,8 @@ function Usuarios() {
   const [q, setQ] = useState('')
   const [fp, setFp] = useState('')
   const [ed, setEd] = useState<Usuario | null>(null)
+  const [senha, setSenha] = useState('')
+  const novo = !!ed && !usuarios.some((x) => x.id === ed.id)
   const lista = usuarios.filter((u) => u.nome.toLowerCase().includes(q.toLowerCase()) && (!fp || u.perfil === fp))
   return (
     <>
@@ -47,7 +49,9 @@ function Usuarios() {
           <Field label="Setor"><select className={inputCls} value={ed.setor} onChange={(e) => setEd({ ...ed, setor: e.target.value })}>{setores.map((s) => <option key={s.id}>{s.nome}</option>)}</select></Field>
           <Field label="Gestor direto"><select className={inputCls} value={ed.gestorId ?? ''} onChange={(e) => setEd({ ...ed, gestorId: e.target.value || undefined })}><option value="">—</option>{usuarios.filter((x) => x.perfil === 'GES').map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}</select></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ed.ativo} onChange={(e) => setEd({ ...ed, ativo: e.target.checked })} /> Ativo</label>
-          <Button disabled={!ed.nome || !ed.email} onClick={() => { salvarUsuario(ed); setEd(null) }}>Salvar</Button>
+          <Field label={novo ? 'Senha inicial (obrigatória)' : 'Nova senha (deixe em branco para manter)'} dica="Ao menos 8 caracteres, com letras e números. Guardada com hash bcrypt.">
+            <input type="password" autoComplete="new-password" className={inputCls} value={senha} onChange={(e) => setSenha(e.target.value)} /></Field>
+          <Button disabled={!ed.nome || !ed.email || (novo && !senha)} onClick={async () => { if (await salvarUsuario(ed, senha)) { setEd(null); setSenha('') } }}>Salvar</Button>
         </div>}
       </Drawer>
     </>
@@ -88,7 +92,7 @@ function Politicas() {
           <Field label="Limite diário (R$)"><input type="number" className={inputCls + ' num'} value={lim} onChange={(e) => { setLim(e.target.value); setSujo(true) }} /></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={comp} onChange={(e) => { setComp(e.target.checked); setSujo(true) }} /> Exige comprovante</label>
           {sujo && <Alerta titulo="Alterações não salvas">Salve para aplicar.</Alerta>}
-          <Button disabled={!sujo} onClick={() => { salvarCategoria({ ...c, exigeComprovante: comp, limiteDiario: lim ? Number(lim) : undefined }); if (c.nome === 'Quilometragem') salvarPolitica(Number(km) || politica.valorKm); setSujo(false) }}>Salvar</Button>
+          <Button disabled={!sujo} onClick={async () => { const ok = await salvarCategoria({ ...c, exigeComprovante: comp, limiteDiario: lim ? Number(lim) : undefined }) && (c.nome !== 'Quilometragem' || await salvarPolitica(Number(km) || politica.valorKm)); if (ok) setSujo(false) }}>Salvar</Button>
         </div>
       </Card>
       <Card titulo="Regras vigentes">

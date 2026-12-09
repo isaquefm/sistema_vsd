@@ -108,11 +108,11 @@ export function DetalheViagem() {
         </div>
       </div>
       <ConfirmDialog aberto={cancelando} titulo="Cancelar viagem?" texto="A viagem passará para Reprovada/Cancelada." rotuloOk="Cancelar viagem" perigo
-        onCancelar={() => setCancelando(false)} onOk={() => { cancelar(v.id, motivo || 'Sem motivo informado'); setCancelando(false) }}>
+        onCancelar={() => setCancelando(false)} onOk={async () => { if (await cancelar(v.id, motivo || 'Sem motivo informado')) setCancelando(false) }}>
         <div className="mt-3"><Field label="Motivo"><input className={inputCls} value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Field></div>
       </ConfirmDialog>
       <ConfirmDialog aberto={retorno} titulo="Registrar retorno?" texto="A prestação de contas passa a valer em até 5 dias úteis (RN05)." onCancelar={() => setRetorno(false)}
-        onOk={() => { registrarRetorno(v.id); setRetorno(false); nav(`/despesas?v=${v.id}`) }} />
+        onOk={async () => { setRetorno(false); if (await registrarRetorno(v.id)) nav(`/despesas?v=${v.id}`) }} />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { abrirComprovante } from '../api'
 import {
   AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, Clock, FileText, Plane, Trash2, X, XCircle,
 } from 'lucide-react'
@@ -255,18 +256,21 @@ export function FinancialSummary({ v }: { v: Viagem }) {
   )
 }
 
+/** Os arquivos são gravados como "<8 hex>-nome.ext"; mostra só o nome original. */
+export const nomeArquivo = (f: string) => f.replace(/^[0-9a-f]{8}-/, '')
+
 export function ReceiptViewer({ nome }: { nome?: string }) {
   if (!nome) return <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-[#C9D3DD] bg-canvas text-sm text-muted">Sem comprovante anexado</div>
   return (
     <div className="flex h-40 flex-col items-center justify-center gap-2 rounded-lg border border-linha bg-canvas">
       <FileText size={36} className="text-teal-700" aria-hidden />
-      <p className="text-sm font-medium">{nome}</p>
-      <p className="text-xs text-muted">Pré-visualização simulada</p>
+      <p className="text-sm font-medium">{nomeArquivo(nome)}</p>
+      <button type="button" className="text-xs font-semibold text-teal-700 underline" onClick={() => void abrirComprovante(nome)}>Abrir comprovante</button>
     </div>
   )
 }
 
-export function ExpenseTable({ despesas, isento = (d) => d.categoria === 'Quilometragem', onRemover, onAnexar }: { despesas: Despesa[]; isento?: (d: Despesa) => boolean; onRemover?: (id: string) => void; onAnexar?: (id: string, nome: string) => void }) {
+export function ExpenseTable({ despesas, isento = (d) => d.categoria === 'Quilometragem', onRemover, onAnexar }: { despesas: Despesa[]; isento?: (d: Despesa) => boolean; onRemover?: (id: string) => void; onAnexar?: (id: string, arquivo: File) => void }) {
   if (!despesas.length) return <p className="py-6 text-center text-sm text-muted">Nenhum lançamento ainda.</p>
   return (
     <div className="overflow-x-auto">
@@ -284,10 +288,10 @@ export function ExpenseTable({ despesas, isento = (d) => d.categoria === 'Quilom
                 {!!d.glosaAutomatica && d.situacao !== 'devolvida' && <span className="num block text-xs font-medium text-[#9A6B12]">Glosa automática {brl(d.glosaAutomatica)} — Excedente ao limite diário</span>}</td>
               <td data-l="Valor" className="num px-3 text-right">{brl(d.valor)}</td>
               <td data-l="Comprovante" className="px-3">
-                {d.comprovante ? <Tag tom="ok">✓ {d.comprovante}</Tag> : isento(d) ? <Tag tom="cancelado">{d.categoria === 'Quilometragem' ? 'Calculado' : 'Dispensado'}</Tag> : onAnexar ? (
+                {d.comprovante ? <button type="button" title="Abrir comprovante" onClick={() => void abrirComprovante(d.comprovante!)}><Tag tom="ok">✓ {nomeArquivo(d.comprovante)}</Tag></button> : isento(d) ? <Tag tom="cancelado">{d.categoria === 'Quilometragem' ? 'Calculado' : 'Dispensado'}</Tag> : onAnexar ? (
                   <label className="cursor-pointer rounded-lg border border-[#E2B4B4] px-2 py-1 text-xs font-semibold text-[#A33B3B] hover:bg-[#F8E5E5]">
                     Anexar comprovante
-                    <input type="file" className="sr-only" onChange={(e) => e.target.files?.[0] && onAnexar(d.id, e.target.files[0].name)} />
+                    <input type="file" className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => e.target.files?.[0] && onAnexar(d.id, e.target.files[0])} />
                   </label>
                 ) : <Tag tom="reprovado">Pendente</Tag>}
               </td>

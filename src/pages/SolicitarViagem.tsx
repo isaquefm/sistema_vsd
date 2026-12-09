@@ -57,15 +57,13 @@ export default function SolicitarViagem() {
     setTentou(false)
     setPasso(passo + 1)
   }
-  const enviar = () => {
+  const enviar = async () => {
     setTentou(true)
     if (err.dados || err.trechos || err.urgencia || bloqueado) return
-    try {
-      const dadosEnvio = { ...f, justificativaUrgencia: urgencia ? just : undefined }
-      if (emAjuste) { reenviarSolicitacao(emAjuste.id, dadosEnvio); nav(`/viagens/${emAjuste.id}`); return }
-      const id = criarViagem(dadosEnvio)
-      nav(`/viagens/${id}`)
-    } catch (e) { setErroEnvio((e as Error).message) }
+    const dadosEnvio = { ...f, justificativaUrgencia: urgencia ? just : undefined }
+    const id = emAjuste ? ((await reenviarSolicitacao(emAjuste.id, dadosEnvio)) ? emAjuste.id : null) : await criarViagem(dadosEnvio)
+    if (id) nav(`/viagens/${id}`)
+    else { setErroEnvio(useStore.getState().erro); useStore.getState().limparErro() }
   }
 
   return (
@@ -153,7 +151,7 @@ export default function SolicitarViagem() {
               {passo > 0 && <Button variante="secundario" onClick={() => setPasso(passo - 1)}>Voltar</Button>}
               {!emAjuste && <Button variante="fantasma" onClick={() => { salvarRascunho({ ...f, justificativaUrgencia: just }); setSalvo(true) }}>{salvo ? 'Rascunho salvo ✓' : 'Salvar rascunho'}</Button>}
             </div>
-            {passo < 3 ? <Button onClick={proximo}>Continuar</Button> : <Button onClick={enviar} disabled={bloqueado}>{emAjuste ? 'Reenviar solicitação' : 'Enviar solicitação'}</Button>}
+            {passo < 3 ? <Button onClick={proximo}>Continuar</Button> : <Button onClick={() => void enviar()} disabled={bloqueado}>{emAjuste ? 'Reenviar solicitação' : 'Enviar solicitação'}</Button>}
           </div>
         </div>
         <aside className="lg:sticky lg:top-24 lg:self-start">

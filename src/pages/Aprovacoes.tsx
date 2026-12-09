@@ -8,7 +8,7 @@ import {
 
 export default function Aprovacoes() {
   const u = useUsuario()!
-  const { viagens, usuarios, projetos, decidir, devolverParaAjuste, hoje } = useStore()
+  const { viagens, usuarios, projetos, decidir, devolverParaAjuste, limparErro, hoje } = useStore()
   const [params, setParams] = useSearchParams()
   const [acao, setAcao] = useState<'aprovar' | 'reprovar' | 'devolver' | null>(null)
   const [coment, setComent] = useState('')
@@ -19,11 +19,12 @@ export default function Aprovacoes() {
   const nome = (id: string) => usuarios.find((x) => x.id === id)?.nome ?? ''
   const proprio = sel?.viajanteId === u.id
 
-  const concluir = () => {
+  const concluir = async () => {
     if (!sel || !acao) return
     if (acao === 'reprovar' && coment.trim().length < 5) return setErro('A justificativa é obrigatória para reprovar.')
     if (acao === 'devolver' && coment.trim().length < 5) return setErro('Diga ao viajante o que ajustar.')
-    try { if (acao === 'devolver') devolverParaAjuste(sel.id, coment); else decidir(sel.id, acao === 'aprovar', coment || undefined); setAcao(null); setComent(''); setErro(''); setParams({}) } catch (e) { setErro((e as Error).message) }
+    const ok = acao === 'devolver' ? await devolverParaAjuste(sel.id, coment) : await decidir(sel.id, acao === 'aprovar', coment || undefined)
+    if (ok) { setAcao(null); setComent(''); setErro(''); setParams({}) } else { setErro(useStore.getState().erro); limparErro() }
   }
 
   return (

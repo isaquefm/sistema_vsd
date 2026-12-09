@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from './components/Shell'
 import { useStore } from './store'
@@ -14,7 +15,19 @@ import SolicitarViagem from './pages/SolicitarViagem'
 import { DetalheViagem, ListaViagens } from './pages/Viagens'
 
 export default function App() {
-  const logado = useStore((s) => !!s.usuarioId && s.usuarios.some((u) => u.id === s.usuarioId))
+  const token = useStore((s) => s.token)
+  const carregado = useStore((s) => s.carregado)
+  const carregar = useStore((s) => s.carregar)
+  const logado = useStore((s) => !!s.token && s.usuarios.some((u) => u.id === s.usuarioId))
+  // Sessão salva (token) após recarregar a página: busca os dados na API.
+  useEffect(() => { if (token && !carregado) void carregar() }, [token, carregado, carregar])
+  const erro = useStore((s) => s.erro)
+  const sair = useStore((s) => s.sair)
+  if (token && !carregado)
+    return erro ? (
+      <div className="space-y-3 p-8 text-sm" role="alert"><p className="font-medium text-[#A33B3B]">{erro}</p>
+        <div className="flex gap-2"><button className="rounded-lg border px-3 py-1.5" onClick={() => void carregar()}>Tentar de novo</button><button className="rounded-lg border px-3 py-1.5" onClick={() => sair()}>Sair</button></div></div>
+    ) : <p className="p-8 text-sm text-muted">Carregando…</p>
   return (
     <Routes>
       <Route path="/login" element={<Login />} />

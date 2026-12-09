@@ -1,5 +1,5 @@
 import {
-  Bell, ChartNoAxesCombined, ClipboardCheck, ClipboardList, FileCheck, LayoutDashboard, Menu, Plane, RotateCcw, ScanSearch, Search,
+  Bell, ChartNoAxesCombined, ClipboardCheck, ClipboardList, FileCheck, LayoutDashboard, LogOut, Menu, Plane, ScanSearch, Search,
   Settings, Ticket, Wallet, X,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -21,7 +21,7 @@ const TITULOS: Record<string, string> = {
 
 export function Shell(): ReactNode {
   const u = useUsuario()!
-  const { usuarios, entrar, hoje, avancarDia, notificacoes, marcarLidas, reiniciar } = useStore()
+  const { hoje, avancarDia, notificacoes, marcarLidas, sair, erro, limparErro, demo } = useStore()
   const nav = useNavigate()
   const loc = useLocation()
   const [aberto, setAberto] = useState(false)
@@ -71,8 +71,8 @@ export function Shell(): ReactNode {
             <Search size={16} className="absolute top-3 left-3 text-muted" aria-hidden />
             <input aria-label="Buscar viagens" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar viagem, destino ou viajante" className="h-10 w-full rounded-lg border border-[#C9D3DD] pl-9 text-sm" />
           </form>
-          <span className="num ml-auto hidden text-xs text-muted lg:block md:ml-0" title="Data simulada da demonstração">Hoje (demo): {dataBR(hoje)}</span>
-          <Button variante="fantasma" className="hidden h-8 px-2 text-xs lg:inline-flex" onClick={avancarDia}>+1 dia</Button>
+          <span className="num ml-auto hidden text-xs text-muted lg:block md:ml-0" title={demo ? 'Data simulada da demonstração' : 'Data do servidor'}>Hoje{demo ? ' (demo)' : ''}: {dataBR(hoje)}</span>
+          {demo && <Button variante="fantasma" className="hidden h-8 px-2 text-xs lg:inline-flex" onClick={() => void avancarDia()}>+1 dia</Button>}
           <div className="relative">
             <button aria-label={`Notificações (${naoLidas} não lidas)`} onClick={() => { setSino(!sino) }} className="relative rounded-lg p-2 hover:bg-ice-100">
               <Bell size={20} />
@@ -81,7 +81,7 @@ export function Shell(): ReactNode {
             {sino && (
               <div className="absolute right-0 mt-2 w-80 rounded-xl border border-linha bg-white p-3 shadow-xl">
                 <div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold">Notificações</p>
-                  <button className="text-xs font-semibold text-teal-700" onClick={() => marcarLidas([u.id, u.perfil])}>Marcar como lidas</button></div>
+                  <button className="text-xs font-semibold text-teal-700" onClick={() => void marcarLidas()}>Marcar como lidas</button></div>
                 {minhas.length === 0 && <p className="py-4 text-center text-sm text-muted">Nada por aqui.</p>}
                 <ul className="max-h-80 space-y-1 overflow-y-auto">
                   {minhas.slice(0, 12).map((n) => (
@@ -92,19 +92,21 @@ export function Shell(): ReactNode {
               </div>
             )}
           </div>
-          <label className="flex items-center gap-2 text-xs">
-            <span className="hidden text-muted sm:block">Entrar como…</span>
-            <select aria-label="Entrar como" value={u.id} onChange={(e) => { entrar(e.target.value); nav('/') }} className="h-10 max-w-[170px] rounded-lg border border-[#C9D3DD] bg-white px-2 text-sm">
-              {usuarios.filter((x) => x.ativo).map((x) => <option key={x.id} value={x.id}>{x.nome} · {x.perfil}</option>)}
-            </select>
-          </label>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="hidden max-w-[160px] truncate font-medium sm:block" title={u.email}>{u.nome}</span>
+            <Button variante="secundario" className="h-9 px-3 text-xs" onClick={() => { sair(); nav('/login') }}><LogOut size={14} /> Sair</Button>
+          </div>
         </header>
         <main className="p-4 md:p-8">
           <p className="mb-4 hidden text-xs text-muted md:block">Perfil atual: <strong>{PERFIS[u.perfil]}</strong> · {u.setor}</p>
+          {erro && (
+            <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-[#E2B4B4] bg-[#F8E5E5] px-4 py-3 text-sm font-medium text-[#A33B3B]">
+              <span>{erro}</span><button aria-label="Fechar aviso" onClick={limparErro}><X size={16} /></button>
+            </div>
+          )}
           <Outlet />
           <footer className="mt-10 flex flex-wrap items-center gap-3 border-t border-linha pt-4 text-xs text-muted">
-            Protótipo com dados simulados (localStorage).
-            <Button variante="fantasma" className="h-8 px-2 text-xs" onClick={() => { reiniciar(); nav('/') }}><RotateCcw size={14} /> Reiniciar dados de demonstração</Button>
+            SVD · dados no servidor (API + SQLite). Para voltar aos dados de demonstração: <code>npm run db:reset</code>.
           </footer>
         </main>
       </div>

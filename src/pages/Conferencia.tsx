@@ -21,13 +21,12 @@ export default function Conferencia() {
   const naoConferidas = sel.despesas.filter((x) => x.situacao === 'lancada').length
   const saldo = calcularSaldo(sel.adiantamentoLiberado, totalAceito(sel))
 
-  const agir = (acao: 'aceitar' | 'glosar' | 'devolver') => {
+  const agir = async (acao: 'aceitar' | 'glosar' | 'devolver') => {
     if (!d) return
     const g = Number(glosa)
     if (acao === 'glosar' && (!g || g <= 0 || g > d.valor - (d.glosaAutomatica ?? 0))) return setErro('Informe uma glosa entre R$ 0,01 e o valor ainda não glosado da despesa.')
     if ((acao === 'glosar' || acao === 'devolver') && just.trim().length < 5) return setErro('A justificativa é obrigatória.')
-    conferir(sel.id, d.id, acao, g, just)
-    setGlosa(''); setJust(''); setErro('')
+    if (await conferir(sel.id, d.id, acao, g, just)) { setGlosa(''); setJust(''); setErro('') }
   }
 
   return (

@@ -19,7 +19,7 @@ export default function Despesas() {
   const [data, setData] = useState(hoje)
   const [valor, setValor] = useState('')
   const [desc, setDesc] = useState('')
-  const [arq, setArq] = useState('')
+  const [arq, setArq] = useState<File | null>(null)
   const [km, setKm] = useState('')
   const [erro, setErro] = useState('')
   if (!sel) return (<><PageHeader titulo="Prestação de contas" /><EmptyState titulo="Nada pendente" texto="Quando você registrar o retorno de uma viagem, a prestação aparece aqui." /></>)
@@ -29,20 +29,18 @@ export default function Despesas() {
   const limiteCat = categorias.find((c) => c.nome === cat)?.limiteDiario
   const kmExigeComp = exigeComprovante('Quilometragem', categorias)
 
-  const lancar = () => {
+  const lancar = async () => {
     const v = Number(valor)
     if (!v || v <= 0) return setErro('Informe um valor maior que zero.')
     if (!desc.trim()) return setErro('Descreva a despesa.')
     if (!arq && exigeComprovante(cat, categorias)) return setErro(`Anexe o comprovante (obrigatório para ${cat}).`)
-    lancarDespesa(sel.id, { categoria: cat, data, valor: v, descricao: desc, comprovante: arq || undefined })
-    setValor(''); setDesc(''); setArq(''); setErro('')
+    if (await lancarDespesa(sel.id, { categoria: cat, data, valor: v, descricao: desc }, arq ?? undefined)) { setValor(''); setDesc(''); setArq(null); setErro('') }
   }
-  const lancarKm = () => {
+  const lancarKm = async () => {
     const k = Number(km)
     if (!k || k <= 0) return setErro('Informe os quilômetros.')
     if (!arq && kmExigeComp) return setErro('Anexe o comprovante (obrigatório para Quilometragem).')
-    lancarDespesa(sel.id, { categoria: 'Quilometragem', data, valor: calcularKm(k, politica), km: k, descricao: `Quilometragem ${k} km × ${brl(politica.valorKm)}`, comprovante: arq || undefined })
-    setKm(''); setArq(''); setErro('')
+    if (await lancarDespesa(sel.id, { categoria: 'Quilometragem', data, valor: calcularKm(k, politica), km: k, descricao: `Quilometragem ${k} km × ${brl(politica.valorKm)}` }, arq ?? undefined)) { setKm(''); setArq(null); setErro('') }
   }
 
   return (
@@ -66,10 +64,10 @@ export default function Despesas() {
                   </div>
                   {limiteCat !== undefined && <p className="num mt-2 text-xs text-muted">Limite diário de {cat}: {brl(limiteCat)}. O que passar disso no mesmo dia é glosado automaticamente.</p>}
                   <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <label className="cursor-pointer rounded-lg border border-[#C9D3DD] px-3 py-2 text-sm font-semibold hover:bg-ice-100">{arq ? `✓ ${arq}` : exigeComprovante(cat, categorias) ? 'Anexar comprovante (obrigatório)' : 'Anexar comprovante (opcional)'}
-                      <input type="file" className="sr-only" onChange={(e) => setArq(e.target.files?.[0]?.name ?? '')} /></label>
-                    {arq && <button className="text-xs text-[#A33B3B] underline" onClick={() => setArq('')}>Remover</button>}
-                    <Button onClick={lancar}>Lançar despesa</Button>
+                    <label className="cursor-pointer rounded-lg border border-[#C9D3DD] px-3 py-2 text-sm font-semibold hover:bg-ice-100">{arq ? `✓ ${arq.name}` : exigeComprovante(cat, categorias) ? 'Anexar comprovante (obrigatório)' : 'Anexar comprovante (opcional)'}
+                      <input type="file" className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => setArq(e.target.files?.[0] ?? null)} /></label>
+                    {arq && <button className="text-xs text-[#A33B3B] underline" onClick={() => setArq(null)}>Remover</button>}
+                    <Button onClick={() => void lancar()}>Lançar despesa</Button>
                   </div>
                   {erro && <p className="mt-2 text-sm font-medium text-[#A33B3B]" role="alert">{erro}</p>}
                 </Card>
@@ -77,14 +75,14 @@ export default function Despesas() {
                   <div className="flex flex-wrap items-end gap-3">
                     <Field label="Quilômetros"><input type="number" min={0} className={inputCls + ' num w-32'} value={km} onChange={(e) => setKm(e.target.value)} /></Field>
                     <p className="num pb-2 text-sm">× {brl(politica.valorKm)}/km = <strong>{brl(calcularKm(Number(km) || 0, politica))}</strong></p>
-                    <Button variante="secundario" onClick={lancarKm}>Lançar quilometragem</Button>
+                    <Button variante="secundario" onClick={() => void lancarKm()}>Lançar quilometragem</Button>
                   </div>
                   {kmExigeComp && <p className="mt-2 text-xs text-muted">A política atual exige comprovante também para quilometragem: use o botão de anexo acima.</p>}
                 </Card>
               </>
             )}
             <Card titulo="Lançamentos" acao={<StatusBadge status={sel.status} />}>
-              <ExpenseTable despesas={sel.despesas} isento={(d) => !exigeComprovante(d.categoria, categorias)} onRemover={editavel ? (id) => removerDespesa(sel.id, id) : undefined} onAnexar={editavel ? (id, n) => anexarComprovante(sel.id, id, n) : undefined} />
+              <ExpenseTable despesas={sel.despesas} isento={(d) => !exigeComprovante(d.categoria, categorias)} onRemover={editavel ? (id) => removerDespesa(sel.id, id) : undefined} onAnexar={editavel ? (id, f) => void anexarComprovante(sel.id, id, f) : undefined} />
             </Card>
           </div>
           <div className="space-y-4">
@@ -92,7 +90,7 @@ export default function Despesas() {
             {editavel && (
               <Card>
                 {faltam > 0 && <p className="mb-2 text-sm font-medium text-[#A33B3B]" role="alert">{faltam} lançamento(s) sem comprovante.</p>}
-                <Button className="w-full" disabled={!podeEnviarPrestacao(sel, categorias)} onClick={() => { enviarPrestacao(sel.id); nav('/') }}>Enviar prestação</Button>
+                <Button className="w-full" disabled={!podeEnviarPrestacao(sel, categorias)} onClick={async () => { if (await enviarPrestacao(sel.id)) nav('/') }}>Enviar prestação</Button>
                 {sel.despesas.length === 0 && <p className="mt-2 text-xs text-muted">Lance ao menos uma despesa.</p>}
               </Card>
             )}
