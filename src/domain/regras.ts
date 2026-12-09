@@ -120,6 +120,29 @@ export function decidirDespesa(d: Despesa, acao: AcaoConferencia, glosaManual: n
   const glosa = Math.min(d.valor, Math.round((auto + (acao === 'glosar' ? glosaManual : 0)) * 100) / 100)
   return {
     ...d, situacao: glosa > 0 ? 'glosada' : 'aceita', glosa, aceito: Math.round((d.valor - glosa) * 100) / 100,
-    justificativa: acao === 'glosar' ? justificativa : auto > 0 ? JUSTIFICATIVA_LIMITE : undefined,
+    justificativa: acao === 'glosar' ? justificativa : auto > 0 ? d.justificativa : undefined,
+  }
+}
+
+/** RN – despesa pessoal: registrada para transparência, nunca reembolsada. */
+export const CATEGORIA_PESSOAL: Categoria = 'Despesa pessoal'
+export const JUSTIFICATIVA_PESSOAL = 'Despesa pessoal não reembolsável'
+const ehPessoal = (d: Pick<Despesa, 'categoria'>) => d.categoria === CATEGORIA_PESSOAL
+
+/** Todas as glosas automáticas: despesa pessoal (100%) e excedente ao limite diário (critério 4). */
+export function aplicarGlosasAutomaticas(despesas: Despesa[], categorias: CategoriaCfg[]): Despesa[] {
+  return aplicarLimiteDiario(despesas, categorias).map((d) =>
+    ehPessoal(d) ? { ...d, glosaAutomatica: d.valor, justificativa: d.justificativa ?? JUSTIFICATIVA_PESSOAL } : d)
+}
+
+/** RN10 + despesas pessoais: totais do acerto, com as pessoais separadas. */
+export function resumoAcerto(v: Pick<Viagem, 'adiantamentoLiberado' | 'despesas'>) {
+  const reemb = v.despesas.filter((d) => !ehPessoal(d))
+  const soma = (ds: Despesa[], f: (d: Despesa) => number) => Math.round(ds.reduce((s, d) => s + f(d), 0) * 100) / 100
+  const aprovado = soma(reemb, (d) => d.aceito)
+  return {
+    adiantamento: v.adiantamentoLiberado, lancadoReembolsavel: soma(reemb, (d) => d.valor), aprovado,
+    glosado: soma(reemb, (d) => d.glosa), pessoal: soma(v.despesas.filter(ehPessoal), (d) => d.valor),
+    saldo: calcularSaldo(v.adiantamentoLiberado, aprovado),
   }
 }

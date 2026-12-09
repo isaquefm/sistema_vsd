@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  aplicarLimiteDiario, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
+  aplicarGlosasAutomaticas, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
   exigeJustificativaUrgencia, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
 import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, TRANSICOES } from './status'
@@ -103,4 +103,28 @@ describe('Máquina de estados', () => {
     expect(resultadoConferencia(150, true)).toBe('devolvida')
   })
   it('devolvida só volta para prestação enviada', () => expect(TRANSICOES.devolvida).toEqual(['prestacao_enviada']))
+})
+
+describe('Despesa pessoal não reembolsável', () => {
+  it('entra sempre glosada em 100%, mesmo se o financeiro aceitar', () => {
+    const [d] = aplicarGlosasAutomaticas([desp({ categoria: 'Despesa pessoal', valor: 85 })], CATEGORIAS)
+    expect(d.glosaAutomatica).toBe(85)
+    expect(d.justificativa).toBe('Despesa pessoal não reembolsável')
+    expect(decidirDespesa(d, 'aceitar', 0, '')).toMatchObject({ situacao: 'glosada', aceito: 0, glosa: 85 })
+  })
+  it('não exige comprovante e não entra no limite diário de outra categoria', () => {
+    expect(exigeComprovante('Despesa pessoal', CATEGORIAS)).toBe(false)
+    const r = aplicarGlosasAutomaticas([desp({ categoria: 'Alimentação', valor: 140 }), desp({ categoria: 'Despesa pessoal', valor: 60 })], CATEGORIAS)
+    expect(r.map((d) => d.glosaAutomatica)).toEqual([0, 60])
+  })
+  it('aparece separada no acerto: 800 − 650 = 150, pessoal de 100 à parte', () => {
+    const despesas = [
+      desp({ categoria: 'Hospedagem', valor: 500, situacao: 'aceita', aceito: 500 }),
+      desp({ categoria: 'Alimentação', valor: 150, situacao: 'aceita', aceito: 150 }),
+      desp({ categoria: 'Despesa pessoal', valor: 100, situacao: 'glosada', aceito: 0, glosa: 100, glosaAutomatica: 100 }),
+    ]
+    expect(resumoAcerto({ adiantamentoLiberado: 800, despesas })).toEqual({
+      adiantamento: 800, lancadoReembolsavel: 650, aprovado: 650, glosado: 0, pessoal: 100, saldo: 150,
+    })
+  })
 })

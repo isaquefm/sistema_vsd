@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { somaDias } from './domain/formato'
 import { POLITICA, type Politica } from './domain/politica'
 import {
-  aplicarLimiteDiario, calcularEstimativa, calcularKm, decidirDespesa, calcularSaldo, exigeComprovante, limiteAdiantamento, podeEnviarPrestacao, proximoStatusAposGestor,
+  aplicarGlosasAutomaticas, calcularEstimativa, calcularKm, decidirDespesa, calcularSaldo, exigeComprovante, limiteAdiantamento, podeEnviarPrestacao, proximoStatusAposGestor,
   statusInicial, totalAceito,
 } from './domain/regras'
 import { AUDITORIA_SEED, CATEGORIAS, HOJE_DEMO, NOTIFICACOES_SEED, PROJETOS, SETORES, USUARIOS, VIAGENS_SEED } from './domain/seed'
@@ -88,7 +88,7 @@ export const useStore = create<Estado>()(
         }))
       }
       /** Critério 4: recalcula a glosa automática pelo limite diário das categorias. */
-      const limite = (ds: Despesa[]) => aplicarLimiteDiario(ds, get().categorias)
+      const limite = (ds: Despesa[]) => aplicarGlosasAutomaticas(ds, get().categorias)
       const nomeViaj = (v: Viagem) => get().usuarios.find((u) => u.id === v.viajanteId)?.nome ?? ''
       return {
         ...inicial(),
@@ -200,7 +200,7 @@ export const useStore = create<Estado>()(
         reiniciar: () => set({ ...inicial(), usuarioId: get().usuarioId }),
       }
     },
-    { name: 'svd-demo-v1' },
+    { name: 'svd-demo-v2' },
   ),
 )
 

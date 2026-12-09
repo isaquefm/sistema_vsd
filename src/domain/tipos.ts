@@ -18,7 +18,7 @@ export interface Reserva {
   valor: number; estimado: number; voucher?: string; emitida: boolean
 }
 
-export type Categoria = 'Passagem aérea' | 'Hospedagem' | 'Alimentação' | 'Transporte local' | 'Quilometragem' | 'Outros'
+export type Categoria = 'Passagem aérea' | 'Hospedagem' | 'Alimentação' | 'Transporte local' | 'Quilometragem' | 'Outros' | 'Despesa pessoal'
 export type SituacaoDespesa = 'lancada' | 'aceita' | 'glosada' | 'devolvida'
 export interface Despesa {
   id: string; categoria: Categoria; data: string; valor: number; descricao: string

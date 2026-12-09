@@ -6,7 +6,7 @@ import type { Categoria } from '../domain/tipos'
 import { useStore, useUsuario } from '../store'
 import { Alerta, Button, Card, DeadlineProgress, EmptyState, ExpenseTable, Field, FinancialSummary, inputCls, PageHeader, StatusBadge, Tag, TripHeader } from '../components/ui'
 
-const CATS: Categoria[] = ['Passagem aérea', 'Hospedagem', 'Alimentação', 'Transporte local', 'Outros']
+const CATS: Categoria[] = ['Passagem aérea', 'Hospedagem', 'Alimentação', 'Transporte local', 'Outros', 'Despesa pessoal']
 
 export default function Despesas() {
   const u = useUsuario()!

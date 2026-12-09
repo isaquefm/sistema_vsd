@@ -39,6 +39,7 @@ export const CATEGORIAS: CategoriaCfg[] = [
   { nome: 'Transporte local', exigeComprovante: true, limiteDiario: 120 },
   { nome: 'Quilometragem', exigeComprovante: false },
   { nome: 'Outros', exigeComprovante: true },
+  { nome: 'Despesa pessoal', exigeComprovante: false }, // não reembolsável: sempre glosada 100%
 ]
 
 const tr = (n: number, origem: string, destino: string, data: string, transporte: Transporte = 'aereo'): Trecho => ({ id: `t${n}${data}`, origem, destino, data, transporte })

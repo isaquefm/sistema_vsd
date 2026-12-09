@@ -3,7 +3,7 @@ import {
 } from 'lucide-react'
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { brl, dataBR, dataHoraBR, diffDias } from '../domain/formato'
-import { calcularSaldo, totalAceito, totalGlosado, totalLancado } from '../domain/regras'
+import { resumoAcerto } from '../domain/regras'
 import { ORDEM, STATUS_INFO, type Tom } from '../domain/status'
 import type { Despesa, Estimativa, Evento, Status, Trecho, Viagem } from '../domain/tipos'
 
@@ -238,15 +238,16 @@ export function EstimativaLinhas({ e }: { e: Estimativa }) {
 }
 
 export function FinancialSummary({ v }: { v: Viagem }) {
-  const aprovado = totalAceito(v)
-  const saldo = calcularSaldo(v.adiantamentoLiberado, aprovado)
+  const r = resumoAcerto(v)
+  const saldo = r.saldo
   return (
     <div className="rounded-[10px] bg-ice-100 p-5">
       <dl className="space-y-1.5 text-sm">
-        <div className="flex justify-between"><dt>Adiantamento</dt><dd className="num">{brl(v.adiantamentoLiberado)}</dd></div>
-        <div className="flex justify-between"><dt>Total lançado</dt><dd className="num">{brl(totalLancado(v))}</dd></div>
-        <div className="flex justify-between"><dt>Aprovado</dt><dd className="num">{brl(aprovado)}</dd></div>
-        <div className="flex justify-between"><dt>Glosado</dt><dd className="num">{brl(totalGlosado(v))}</dd></div>
+        <div className="flex justify-between"><dt>Adiantamento</dt><dd className="num">{brl(r.adiantamento)}</dd></div>
+        <div className="flex justify-between"><dt>Total lançado (reembolsável)</dt><dd className="num">{brl(r.lancadoReembolsavel)}</dd></div>
+        <div className="flex justify-between"><dt>Aprovado</dt><dd className="num">{brl(r.aprovado)}</dd></div>
+        <div className="flex justify-between"><dt>Glosado</dt><dd className="num">{brl(r.glosado)}</dd></div>
+        {r.pessoal > 0 && <div className="flex justify-between border-t border-linha pt-1.5 text-muted"><dt>Despesas pessoais (não reembolsáveis)</dt><dd className="num">{brl(r.pessoal)}</dd></div>}
       </dl>
       <p className="mt-3 text-xs font-medium text-muted">{saldo > 0 ? 'Saldo a devolver pelo viajante' : saldo < 0 ? 'Saldo a reembolsar pela empresa' : 'Sem saldo'}</p>
       <p className={cn('num text-[32px] leading-10 font-bold', saldo < 0 ? 'text-ok' : 'text-navy-900')}>{brl(Math.abs(saldo))}</p>
