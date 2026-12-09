@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { somaDias } from './domain/formato'
 import { POLITICA, type Politica } from './domain/politica'
 import {
-  aplicarGlosasAutomaticas, calcularEstimativa, calcularKm, decidirDespesa, calcularSaldo, exigeComprovante, limiteAdiantamento, podeEnviarPrestacao, proximoStatusAposGestor,
+  aplicarGlosasAutomaticas, calcularEstimativa, podeDevolverParaAjuste, calcularKm, decidirDespesa, calcularSaldo, exigeComprovante, limiteAdiantamento, podeEnviarPrestacao, proximoStatusAposGestor,
   statusInicial, totalAceito,
 } from './domain/regras'
 import { AUDITORIA_SEED, CATEGORIAS, HOJE_DEMO, NOTIFICACOES_SEED, PROJETOS, SETORES, USUARIOS, VIAGENS_SEED } from './domain/seed'
@@ -37,6 +37,8 @@ interface Estado {
   criarViagem: (n: NovaViagem) => string
   decidir: (id: string, aprovar: boolean, comentario?: string) => void
   cancelar: (id: string, motivo: string) => void
+  devolverParaAjuste: (id: string, comentario: string) => void
+  reenviarSolicitacao: (id: string, n: NovaViagem) => void
   salvarReserva: (id: string, r: Reserva) => void
   emitirReservas: (id: string) => void
   liberarAdiantamento: (id: string) => void
@@ -139,6 +141,27 @@ export const useStore = create<Estado>()(
               ]
             : []
           mudar(id, () => ({ status: prox, reservas: prox === 'aprovada' ? reservas : v.reservas }), v.status === 'aguardando_gestor' ? 'Aprovada pelo gestor' : 'Aprovada pela diretoria', comentario, avisos)
+        },
+        devolverParaAjuste: (id, comentario) => {
+          const v = get().viagens.find((x) => x.id === id)!
+          if (!podeDevolverParaAjuste(v, quem())) throw new Error('Somente o aprovador da alçada atual devolve para ajuste (RN03).')
+          if (comentario.trim().length < 5) throw new Error('Explique o que deve ser ajustado.')
+          mudar(id, () => ({ status: 'devolvida_ajuste' }), 'Devolvida para ajuste', comentario,
+            [{ para: v.viajanteId, texto: `devolvida para ajuste: ${comentario}`, rota: `/viagens/nova?editar=${id}` }])
+        },
+        reenviarSolicitacao: (id, n) => {
+          const v = get().viagens.find((x) => x.id === id)!
+          const u = quem()
+          if (v.viajanteId !== u.id || v.status !== 'devolvida_ajuste') throw new Error('Só o viajante reenvia uma solicitação devolvida para ajuste.')
+          const d = statusInicial(u.perfil)
+          if ('bloqueado' in d) throw new Error(d.bloqueado)
+          const estimativa = calcularEstimativa(n, get().politica)
+          mudar(id, () => ({
+            projetoId: n.projetoId, motivo: n.motivo, internacional: n.internacional, trechos: n.trechos, noites: n.noites,
+            comAlimentacao: n.comAlimentacao, comTransporteLocal: n.comTransporteLocal, estimativa, justificativaUrgencia: n.justificativaUrgencia,
+            adiantamentoSolicitado: Math.min(n.adiantamento, limiteAdiantamento(estimativa, get().politica)), status: d.status,
+          }), 'Solicitação corrigida e reenviada', n.justificativaUrgencia ? `Urgência: ${n.justificativaUrgencia}` : undefined,
+            [{ para: d.status === 'aguardando_diretoria' ? 'DFI' : 'GES', texto: 'corrigida: aguarda sua aprovação', rota: `/aprovacoes?v=${id}` }])
         },
         cancelar: (id, motivo) => {
           const v = get().viagens.find((x) => x.id === id)!

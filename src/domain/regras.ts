@@ -21,7 +21,7 @@ export function exigeDiretoria(total: number, internacional: boolean, pol: Polit
 export type Destino = { status: 'aguardando_gestor' | 'aguardando_diretoria' } | { bloqueado: string }
 export function statusInicial(perfilViajante: Perfil): Destino {
   if (perfilViajante === 'DFI')
-    return { bloqueado: 'Regra em aberto: a RN03 não cobre o diretor financeiro como viajante.' } // lacuna 3
+    return { bloqueado: 'Regra em aberto: a RN03 não cobre o diretor financeiro como viajante.' } // ver Lacunas: diretor financeiro como viajante
   if (perfilViajante === 'GES') return { status: 'aguardando_diretoria' }
   return { status: 'aguardando_gestor' }
 }
@@ -183,3 +183,9 @@ const celula = (s: string) => (/[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` :
 /** CSV no padrão do Excel brasileiro (separador ";" e vírgula decimal). */
 export const csvCustosPorCliente = (linhas: CustoCliente[]) =>
   ['Cliente;Projetos;Viagens;Estimado;Realizado', ...linhas.map((l) => [celula(l.cliente), l.projetos, l.viagens, dec(l.estimado), dec(l.realizado)].join(';'))].join('\n')
+
+/** T06 – quem pode devolver a solicitação para ajuste: o aprovador da alçada atual, nunca o próprio viajante (RN03). */
+export function podeDevolverParaAjuste(v: Pick<Viagem, 'status' | 'viajanteId'>, u: { id: string; perfil: Perfil }): boolean {
+  if (v.viajanteId === u.id) return false
+  return (v.status === 'aguardando_gestor' && u.perfil === 'GES') || (v.status === 'aguardando_diretoria' && u.perfil === 'DFI')
+}

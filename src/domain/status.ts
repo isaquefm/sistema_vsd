@@ -2,12 +2,13 @@ import type { Status } from './tipos'
 
 export type Tom = 'ok' | 'andamento' | 'pendente' | 'reprovado' | 'cancelado'
 export const ORDEM: Status[] = [
-  'aguardando_gestor', 'aguardando_diretoria', 'aprovada', 'reservas_emitidas', 'em_viagem',
+  'aguardando_gestor', 'aguardando_diretoria', 'devolvida_ajuste', 'aprovada', 'reservas_emitidas', 'em_viagem',
   'aguardando_prestacao', 'prestacao_enviada', 'em_conferencia', 'devolvida', 'aguardando_acerto', 'encerrada', 'cancelada',
 ]
 export const STATUS_INFO: Record<Status, { rotulo: string; tom: Tom }> = {
   aguardando_gestor: { rotulo: 'Aguardando gestor', tom: 'pendente' },
   aguardando_diretoria: { rotulo: 'Aguardando diretoria', tom: 'pendente' },
+  devolvida_ajuste: { rotulo: 'Devolvida para ajuste', tom: 'pendente' },
   aprovada: { rotulo: 'Aprovada', tom: 'andamento' },
   reservas_emitidas: { rotulo: 'Reservas emitidas', tom: 'andamento' },
   em_viagem: { rotulo: 'Em viagem', tom: 'andamento' },
@@ -22,10 +23,12 @@ export const STATUS_INFO: Record<Status, { rotulo: string; tom: Tom }> = {
 
 /** Máquina de estados: transições permitidas. */
 export const TRANSICOES: Record<Status, Status[]> = {
-  aguardando_gestor: ['aprovada', 'aguardando_diretoria', 'cancelada'],
-  aguardando_diretoria: ['aprovada', 'cancelada'],
+  aguardando_gestor: ['aprovada', 'aguardando_diretoria', 'devolvida_ajuste', 'cancelada'],
+  aguardando_diretoria: ['aprovada', 'devolvida_ajuste', 'cancelada'],
+  // T06: o viajante corrige e reenvia; volta para a mesma alçada inicial (RN03)
+  devolvida_ajuste: ['aguardando_gestor', 'aguardando_diretoria', 'cancelada'],
   aprovada: ['reservas_emitidas', 'cancelada'],
-  reservas_emitidas: ['em_viagem'], // cancelar após emissão: Regra em aberto (lacuna 2)
+  reservas_emitidas: ['em_viagem'], // cancelar após emissão: Regra em aberto (ver Lacunas: cancelamento após emissão)
   em_viagem: ['aguardando_prestacao'],
   aguardando_prestacao: ['prestacao_enviada'],
   prestacao_enviada: ['em_conferencia'],
@@ -37,8 +40,9 @@ export const TRANSICOES: Record<Status, Status[]> = {
 }
 export const podeTransitar = (de: Status, para: Status) => TRANSICOES[de].includes(para)
 
-/** Cancelamento permitido somente antes da emissão das reservas (lacuna 2). */
-export const podeCancelar = (s: Status) => s === 'aguardando_gestor' || s === 'aguardando_diretoria' || s === 'aprovada'
+/** Cancelamento permitido somente antes da emissão das reservas (ver Lacunas: cancelamento após emissão). */
+export const podeCancelar = (s: Status) =>
+  s === 'aguardando_gestor' || s === 'aguardando_diretoria' || s === 'devolvida_ajuste' || s === 'aprovada'
 
 export function resultadoConferencia(saldo: number, temPendenciaComprovante: boolean): Status {
   if (temPendenciaComprovante) return 'devolvida'

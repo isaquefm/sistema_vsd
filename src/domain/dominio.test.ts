@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  aplicarGlosasAutomaticas, csvCustosPorCliente, custoPorCliente, custoPorProjeto, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
+  aplicarGlosasAutomaticas, podeDevolverParaAjuste, csvCustosPorCliente, custoPorCliente, custoPorProjeto, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
   exigeJustificativaUrgencia, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
-import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, TRANSICOES } from './status'
+import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, STATUS_INFO, TRANSICOES } from './status'
 import { CATEGORIAS, PROJETOS, VIAGENS_SEED } from './seed'
 import type { CategoriaCfg, Despesa, Trecho, Viagem } from './tipos'
 
@@ -91,7 +91,16 @@ describe('RN04 e estimativa', () => {
 })
 
 describe('Máquina de estados', () => {
-  it('tem exatamente 12 status', () => expect(ORDEM).toHaveLength(12))
+  it('tem exatamente 13 status', () => expect(ORDEM).toHaveLength(13))
+  it('T06: gestor ou diretor devolve para ajuste antes da aprovação e o viajante reenvia', () => {
+    expect(podeTransitar('aguardando_gestor', 'devolvida_ajuste')).toBe(true)
+    expect(podeTransitar('aguardando_diretoria', 'devolvida_ajuste')).toBe(true)
+    expect(podeTransitar('aprovada', 'devolvida_ajuste')).toBe(false)
+    expect(TRANSICOES.devolvida_ajuste).toEqual(['aguardando_gestor', 'aguardando_diretoria', 'cancelada'])
+    expect(ORDEM.indexOf('devolvida_ajuste')).toBeLessThan(ORDEM.indexOf('aprovada'))
+    expect(podeCancelar('devolvida_ajuste')).toBe(true)
+    expect(STATUS_INFO.devolvida_ajuste.rotulo).toBe('Devolvida para ajuste')
+  })
   it('estados finais não têm saída', () => {
     expect(TRANSICOES.encerrada).toEqual([])
     expect(TRANSICOES.cancelada).toEqual([])
@@ -151,5 +160,18 @@ describe('Custo total por projeto (critério 8)', () => {
     expect(csv.split('\n')[0]).toBe('Cliente;Projetos;Viagens;Estimado;Realizado')
     expect(csv).toContain('Grupo Aurora;2;4;')
     expect(csv).toContain(';14800,00')
+  })
+})
+
+describe('T06 – devolver solicitação para ajuste', () => {
+  const v = (status: Viagem['status']) => ({ ...VIAGENS_SEED[0], viajanteId: 'u_joao', status })
+  it('gestor devolve o que aguarda gestor; diretor o que aguarda diretoria', () => {
+    expect(podeDevolverParaAjuste(v('aguardando_gestor'), { id: 'u_carlos', perfil: 'GES' })).toBe(true)
+    expect(podeDevolverParaAjuste(v('aguardando_diretoria'), { id: 'u_helena', perfil: 'DFI' })).toBe(true)
+    expect(podeDevolverParaAjuste(v('aguardando_diretoria'), { id: 'u_carlos', perfil: 'GES' })).toBe(false)
+  })
+  it('não devolve depois de aprovada nem a própria viagem (RN03)', () => {
+    expect(podeDevolverParaAjuste(v('aprovada'), { id: 'u_carlos', perfil: 'GES' })).toBe(false)
+    expect(podeDevolverParaAjuste({ ...v('aguardando_gestor'), viajanteId: 'u_carlos' }, { id: 'u_carlos', perfil: 'GES' })).toBe(false)
   })
 })

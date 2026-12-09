@@ -8,9 +8,9 @@ import {
 
 export default function Aprovacoes() {
   const u = useUsuario()!
-  const { viagens, usuarios, projetos, decidir, hoje } = useStore()
+  const { viagens, usuarios, projetos, decidir, devolverParaAjuste, hoje } = useStore()
   const [params, setParams] = useSearchParams()
-  const [acao, setAcao] = useState<'aprovar' | 'reprovar' | null>(null)
+  const [acao, setAcao] = useState<'aprovar' | 'reprovar' | 'devolver' | null>(null)
   const [coment, setComent] = useState('')
   const [erro, setErro] = useState('')
   const alvo = u.perfil === 'DFI' ? 'aguardando_diretoria' : 'aguardando_gestor'
@@ -22,7 +22,8 @@ export default function Aprovacoes() {
   const concluir = () => {
     if (!sel || !acao) return
     if (acao === 'reprovar' && coment.trim().length < 5) return setErro('A justificativa é obrigatória para reprovar.')
-    try { decidir(sel.id, acao === 'aprovar', coment || undefined); setAcao(null); setComent(''); setErro(''); setParams({}) } catch (e) { setErro((e as Error).message) }
+    if (acao === 'devolver' && coment.trim().length < 5) return setErro('Diga ao viajante o que ajustar.')
+    try { if (acao === 'devolver') devolverParaAjuste(sel.id, coment); else decidir(sel.id, acao === 'aprovar', coment || undefined); setAcao(null); setComent(''); setErro(''); setParams({}) } catch (e) { setErro((e as Error).message) }
   }
 
   return (
@@ -61,7 +62,7 @@ export default function Aprovacoes() {
                 <StatusBadge status={sel.status} />
                 {proprio && <span className="text-sm font-medium text-[#A33B3B]">RN03: você não aprova a própria viagem.</span>}
                 <div className="ml-auto flex flex-wrap gap-2">
-                  <span title="A T06 prevê este botão, mas o fluxo não tem status de retorno antes da aprovação."><Button variante="secundario" disabled>Devolver para ajuste <Tag tom="pendente">Regra em aberto</Tag></Button></span>
+                  <Button variante="secundario" disabled={proprio} onClick={() => { setErro(''); setAcao('devolver') }}>Devolver para ajuste</Button>
                   <Button variante="perigo" disabled={proprio} onClick={() => { setErro(''); setAcao('reprovar') }}>Reprovar</Button>
                   <Button disabled={proprio} onClick={() => { setErro(''); setAcao('aprovar') }}>Aprovar</Button>
                 </div>
@@ -70,10 +71,10 @@ export default function Aprovacoes() {
           )}
         </div>
       )}
-      <ConfirmDialog aberto={!!acao} titulo={acao === 'aprovar' ? 'Aprovar esta viagem?' : 'Reprovar esta viagem?'} perigo={acao === 'reprovar'} rotuloOk={acao === 'aprovar' ? 'Aprovar' : 'Reprovar'}
-        texto={acao === 'aprovar' && sel ? (sel.status === 'aguardando_gestor' && (sel.estimativa.total > 6000 || sel.internacional) ? 'Seguirá para a diretoria (RN02).' : 'A viagem seguirá para reservas.') : undefined}
+      <ConfirmDialog aberto={!!acao} titulo={acao === 'aprovar' ? 'Aprovar esta viagem?' : acao === 'devolver' ? 'Devolver para ajuste?' : 'Reprovar esta viagem?'} perigo={acao === 'reprovar'} rotuloOk={acao === 'aprovar' ? 'Aprovar' : acao === 'devolver' ? 'Devolver' : 'Reprovar'}
+        texto={acao === 'devolver' ? 'O viajante corrige a solicitação e reenvia; ela volta para a primeira alçada.' : acao === 'aprovar' && sel ? (sel.status === 'aguardando_gestor' && (sel.estimativa.total > 6000 || sel.internacional) ? 'Seguirá para a diretoria (RN02).' : 'A viagem seguirá para reservas.') : undefined}
         onCancelar={() => { setAcao(null); setErro('') }} onOk={concluir}>
-        <div className="mt-3"><Field label={acao === 'reprovar' ? 'Justificativa (obrigatória)' : 'Comentário (opcional)'} erro={erro}>
+        <div className="mt-3"><Field label={acao === 'reprovar' ? 'Justificativa (obrigatória)' : acao === 'devolver' ? 'O que deve ser ajustado (obrigatório)' : 'Comentário (opcional)'} erro={erro}>
           <textarea className={inputCls + ' h-20 py-2'} value={coment} onChange={(e) => setComent(e.target.value)} /></Field></div>
       </ConfirmDialog>
     </>

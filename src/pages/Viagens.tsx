@@ -72,6 +72,7 @@ export function DetalheViagem() {
       <Card><StatusStepper status={v.status} /></Card>
       <div className="flex flex-wrap items-center gap-2">
         {dono && v.status === 'reservas_emitidas' && <Button onClick={() => iniciarViagem(v.id)}>Iniciar viagem</Button>}
+        {dono && v.status === 'devolvida_ajuste' && <Button onClick={() => nav(`/viagens/nova?editar=${v.id}`)}>Corrigir e reenviar</Button>}
         {dono && v.status === 'em_viagem' && <Button onClick={() => setRetorno(true)}>Registrar retorno</Button>}
         {dono && (v.status === 'aguardando_prestacao' || v.status === 'devolvida') && <Button onClick={() => nav(`/despesas?v=${v.id}`)}>Ir para prestação de contas</Button>}
         {podeCancelarViagem(u.perfil) && podeCancelar(v.status) && <Button variante="perigo" onClick={() => setCancelando(true)}>Cancelar viagem</Button>}

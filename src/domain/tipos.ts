@@ -4,7 +4,7 @@ export const PERFIS: Record<Perfil, string> = {
 }
 
 export type Status =
-  | 'aguardando_gestor' | 'aguardando_diretoria' | 'aprovada' | 'reservas_emitidas' | 'em_viagem'
+  | 'aguardando_gestor' | 'aguardando_diretoria' | 'devolvida_ajuste' | 'aprovada' | 'reservas_emitidas' | 'em_viagem'
   | 'aguardando_prestacao' | 'prestacao_enviada' | 'em_conferencia' | 'devolvida'
   | 'aguardando_acerto' | 'encerrada' | 'cancelada'
 

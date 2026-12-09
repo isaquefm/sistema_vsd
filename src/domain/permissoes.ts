@@ -20,7 +20,7 @@ export const ROTAS: Record<ItemMenu, string> = {
   despesas: '/despesas', conferencia: '/conferencia', admin: '/admin', relatorios: '/relatorios',
 }
 
-export const podeSolicitar = (p: Perfil) => p === 'VIA' || p === 'GES' || p === 'DFI' // CONFIRMAR NA MATRIZ: quem solicita (DFI cai na lacuna 3)
+export const podeSolicitar = (p: Perfil) => p === 'VIA' || p === 'GES' || p === 'DFI' // CONFIRMAR NA MATRIZ: quem solicita (DFI: ver Lacunas)
 export const podeCancelarViagem = (p: Perfil) => p === 'VIA' || p === 'GES' || p === 'ADM' // CONFIRMAR NA MATRIZ: quem cancela e quando
 export const podeVerPainel = (p: Perfil) => p === 'DFI' || p === 'GES' || p === 'FIN'
 

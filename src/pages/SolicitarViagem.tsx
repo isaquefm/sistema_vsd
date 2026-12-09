@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { brl } from '../domain/formato'
 import { bloqueadoPorPrestacao, calcularEstimativa, exigeDiretoria, exigeJustificativaUrgencia, limiteAdiantamento, quemAprova, statusInicial, antecedenciaAerea } from '../domain/regras'
 import type { Trecho, Transporte } from '../domain/tipos'
@@ -12,10 +12,18 @@ const PASSOS = ['Dados', 'Trechos', 'Hospedagem e necessidades', 'Revisão e env
 
 export default function SolicitarViagem() {
   const u = useUsuario()!
-  const { projetos, viagens, hoje, rascunho, salvarRascunho, criarViagem, politica } = useStore()
+  const { projetos, viagens, hoje, rascunho, salvarRascunho, criarViagem, reenviarSolicitacao, politica } = useStore()
   const nav = useNavigate()
+  const [params] = useSearchParams()
+  // T06: solicitação devolvida para ajuste abre aqui para correção e reenvio
+  const emAjuste = viagens.find((v) => v.id === params.get('editar') && v.viajanteId === u.id && v.status === 'devolvida_ajuste')
+  const pedidoAjuste = emAjuste && [...emAjuste.historico].reverse().find((h) => h.decisao === 'Devolvida para ajuste')
   const [passo, setPasso] = useState(0)
-  const [f, setF] = useState<NovaViagem>(rascunho ?? {
+  const [f, setF] = useState<NovaViagem>(emAjuste ? {
+    projetoId: emAjuste.projetoId, motivo: emAjuste.motivo, internacional: emAjuste.internacional, trechos: emAjuste.trechos, noites: emAjuste.noites,
+    comAlimentacao: emAjuste.comAlimentacao, comTransporteLocal: emAjuste.comTransporteLocal, adiantamento: emAjuste.adiantamentoSolicitado,
+    justificativaUrgencia: emAjuste.justificativaUrgencia,
+  } : rascunho ?? {
     projetoId: '', motivo: '', internacional: false, trechos: [vazio(1), vazio(2)], noites: 1, comAlimentacao: true, comTransporteLocal: true, adiantamento: 0,
   })
   const [just, setJust] = useState(f.justificativaUrgencia ?? '')
@@ -53,14 +61,17 @@ export default function SolicitarViagem() {
     setTentou(true)
     if (err.dados || err.trechos || err.urgencia || bloqueado) return
     try {
-      const id = criarViagem({ ...f, justificativaUrgencia: urgencia ? just : undefined })
+      const dadosEnvio = { ...f, justificativaUrgencia: urgencia ? just : undefined }
+      if (emAjuste) { reenviarSolicitacao(emAjuste.id, dadosEnvio); nav(`/viagens/${emAjuste.id}`); return }
+      const id = criarViagem(dadosEnvio)
       nav(`/viagens/${id}`)
     } catch (e) { setErroEnvio((e as Error).message) }
   }
 
   return (
     <>
-      <PageHeader titulo="Solicitar viagem" sub="Preencha em 4 passos. A estimativa e o fluxo de aprovação são calculados automaticamente." />
+      <PageHeader titulo={emAjuste ? `Corrigir solicitação ${emAjuste.numero}` : 'Solicitar viagem'} sub="Preencha em 4 passos. A estimativa e o fluxo de aprovação são calculados automaticamente." />
+      {pedidoAjuste && <div className="mb-4"><Alerta tom="pendente" titulo={`Devolvida para ajuste por ${pedidoAjuste.quem} (${pedidoAjuste.perfil})`}>{pedidoAjuste.comentario}</Alerta></div>}
       {bloqueios.length > 0 && <div className="mb-4"><Alerta tom="reprovado" titulo="Solicitação bloqueada (RN05)">Prestação de contas vencida em {bloqueios.map((b) => b.numero).join(', ')}. Regularize em Minhas pendências.</Alerta></div>}
       {'bloqueado' in destino && <div className="mb-4"><Alerta tom="reprovado" titulo="Regra em aberto">{destino.bloqueado}</Alerta></div>}
       <ol className="mb-6 flex flex-wrap gap-2" aria-label="Passos">
@@ -140,9 +151,9 @@ export default function SolicitarViagem() {
           <div className="flex flex-wrap justify-between gap-2">
             <div className="flex gap-2">
               {passo > 0 && <Button variante="secundario" onClick={() => setPasso(passo - 1)}>Voltar</Button>}
-              <Button variante="fantasma" onClick={() => { salvarRascunho({ ...f, justificativaUrgencia: just }); setSalvo(true) }}>{salvo ? 'Rascunho salvo ✓' : 'Salvar rascunho'}</Button>
+              {!emAjuste && <Button variante="fantasma" onClick={() => { salvarRascunho({ ...f, justificativaUrgencia: just }); setSalvo(true) }}>{salvo ? 'Rascunho salvo ✓' : 'Salvar rascunho'}</Button>}
             </div>
-            {passo < 3 ? <Button onClick={proximo}>Continuar</Button> : <Button onClick={enviar} disabled={bloqueado}>Enviar solicitação</Button>}
+            {passo < 3 ? <Button onClick={proximo}>Continuar</Button> : <Button onClick={enviar} disabled={bloqueado}>{emAjuste ? 'Reenviar solicitação' : 'Enviar solicitação'}</Button>}
           </div>
         </div>
         <aside className="lg:sticky lg:top-24 lg:self-start">

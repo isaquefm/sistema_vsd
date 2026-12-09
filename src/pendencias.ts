@@ -23,6 +23,7 @@ export function pendenciasDe(u: Usuario, viagens: Viagem[], hoje: string): Pende
         const venc = prestacaoVencida(v, hoje)
         add('prestar', v, 'Prestar contas', `/despesas?v=${v.id}`, v.dataRetorno ? `${diasUteisApos(v.dataRetorno, hoje)} de 5 dias úteis` : '5 dias úteis', venc ? 'alta' : 'media')
       }
+      if (v.status === 'devolvida_ajuste') add('corrigir', v, 'Corrigir solicitação', `/viagens/nova?editar=${v.id}`, 'Corrigir e reenviar', 'alta')
       if (v.status === 'devolvida') add('corrigir', v, 'Corrigir', `/despesas?v=${v.id}`, 'Reenviar em até 5 dias úteis', 'alta')
       if (v.status === 'reservas_emitidas' || v.status === 'em_viagem') add('viajar', v, 'Abrir', `/viagens/${v.id}`, v.status === 'em_viagem' ? 'Registrar retorno ao voltar' : 'Iniciar na data de ida', 'baixa')
     }
