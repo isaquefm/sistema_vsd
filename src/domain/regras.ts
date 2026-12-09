@@ -1,6 +1,6 @@
 import { diffDias, somaDias } from './formato'
 import { POLITICA, type Politica } from './politica'
-import type { Estimativa, Perfil, Status, Trecho, Viagem } from './tipos'
+import type { CategoriaCfg, Despesa, Estimativa, Perfil, Status, Trecho, Viagem } from './tipos'
 
 /** RN01 – dias de antecedência da primeira viagem aérea (null se não há trecho aéreo). */
 export function antecedenciaAerea(trechos: Trecho[], hoje: string): number | null {
@@ -86,3 +86,36 @@ export const totalGlosado = (v: Pick<Viagem, 'despesas'>) => v.despesas.reduce((
 // TODO RN07: texto original indisponível – não implementado.
 // TODO RN08: texto original indisponível – não implementado.
 // TODO RN11: texto original indisponível – não implementado.
+
+export const JUSTIFICATIVA_LIMITE = 'Excedente ao limite diário'
+/**
+ * Critério 4 – glosa automática: soma os lançamentos do mesmo dia e categoria (na ordem de lançamento)
+ * e marca em `glosaAutomatica` o que passar do `limiteDiario` da categoria.
+ */
+export function aplicarLimiteDiario(despesas: Despesa[], categorias: CategoriaCfg[]): Despesa[] {
+  const acumulado: Record<string, number> = {}
+  return despesas.map((d) => {
+    const limite = categorias.find((c) => c.nome === d.categoria)?.limiteDiario
+    let excedente = 0
+    if (limite !== undefined) {
+      const chave = `${d.categoria}|${d.data}`
+      const antes = acumulado[chave] ?? 0
+      acumulado[chave] = antes + d.valor
+      excedente = Math.round((Math.max(0, acumulado[chave] - limite) - Math.max(0, antes - limite)) * 100) / 100
+    }
+    const justificativa = excedente > 0 ? (d.justificativa ?? JUSTIFICATIVA_LIMITE) : d.justificativa === JUSTIFICATIVA_LIMITE ? undefined : d.justificativa
+    return { ...d, glosaAutomatica: excedente, justificativa }
+  })
+}
+
+export type AcaoConferencia = 'aceitar' | 'glosar' | 'devolver'
+/** T09 – decisão do financeiro sobre uma despesa. A glosa automática (limite diário) sempre permanece. */
+export function decidirDespesa(d: Despesa, acao: AcaoConferencia, glosaManual: number, justificativa: string): Despesa {
+  const auto = d.glosaAutomatica ?? 0
+  if (acao === 'devolver') return { ...d, situacao: 'devolvida', aceito: 0, glosa: 0, comprovante: undefined, justificativa }
+  const glosa = Math.min(d.valor, Math.round((auto + (acao === 'glosar' ? glosaManual : 0)) * 100) / 100)
+  return {
+    ...d, situacao: glosa > 0 ? 'glosada' : 'aceita', glosa, aceito: Math.round((d.valor - glosa) * 100) / 100,
+    justificativa: acao === 'glosar' ? justificativa : auto > 0 ? JUSTIFICATIVA_LIMITE : undefined,
+  }
+}

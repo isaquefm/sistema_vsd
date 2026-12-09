@@ -10,7 +10,7 @@ const CATS: Categoria[] = ['Passagem aérea', 'Hospedagem', 'Alimentação', 'Tr
 
 export default function Despesas() {
   const u = useUsuario()!
-  const { viagens, hoje, politica, lancarDespesa, removerDespesa, anexarComprovante, enviarPrestacao } = useStore()
+  const { viagens, hoje, politica, categorias, lancarDespesa, removerDespesa, anexarComprovante, enviarPrestacao } = useStore()
   const [params, setParams] = useSearchParams()
   const nav = useNavigate()
   const minhas = viagens.filter((v) => v.viajanteId === u.id && ['aguardando_prestacao', 'devolvida', 'prestacao_enviada', 'em_conferencia', 'aguardando_acerto', 'encerrada'].includes(v.status))
@@ -26,6 +26,7 @@ export default function Despesas() {
   const editavel = sel.status === 'aguardando_prestacao' || sel.status === 'devolvida'
   const usados = sel.dataRetorno ? diasUteisApos(sel.dataRetorno, hoje) : 0
   const faltam = despesasSemComprovante(sel).length
+  const limiteCat = categorias.find((c) => c.nome === cat)?.limiteDiario
 
   const lancar = () => {
     const v = Number(valor)
@@ -61,6 +62,7 @@ export default function Despesas() {
                     <Field label="Valor (R$)"><input type="number" min={0} step="0.01" className={inputCls + ' num'} value={valor} onChange={(e) => setValor(e.target.value)} /></Field>
                     <Field label="Descrição"><input className={inputCls} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
                   </div>
+                  {limiteCat !== undefined && <p className="num mt-2 text-xs text-muted">Limite diário de {cat}: {brl(limiteCat)}. O que passar disso no mesmo dia é glosado automaticamente.</p>}
                   <div className="mt-3 flex flex-wrap items-center gap-3">
                     <label className="cursor-pointer rounded-lg border border-[#C9D3DD] px-3 py-2 text-sm font-semibold hover:bg-ice-100">{arq ? `✓ ${arq}` : 'Anexar comprovante'}
                       <input type="file" className="sr-only" onChange={(e) => setArq(e.target.files?.[0]?.name ?? '')} /></label>

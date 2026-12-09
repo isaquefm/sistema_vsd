@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bloqueadoPorPrestacao, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
+  aplicarLimiteDiario, bloqueadoPorPrestacao, decidirDespesa, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
   exigeJustificativaUrgencia, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
 import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, TRANSICOES } from './status'
-import type { Despesa, Trecho, Viagem } from './tipos'
+import type { CategoriaCfg, Despesa, Trecho, Viagem } from './tipos'
 
 const trecho = (data: string, transporte: Trecho['transporte'] = 'aereo'): Trecho => ({ id: 'x', origem: 'A', destino: 'B', data, transporte })
 const desp = (o: Partial<Despesa>): Despesa => ({ id: 'd', categoria: 'Outros', data: '2026-12-01', valor: 10, descricao: '', situacao: 'lancada', aceito: 0, glosa: 0, ...o })
@@ -42,6 +42,32 @@ describe('Cenários de aceite', () => {
     expect(podeCancelar('aprovada')).toBe(true)
     expect(podeCancelar('reservas_emitidas')).toBe(false)
     expect(podeTransitar('aguardando_gestor', 'cancelada')).toBe(true)
+  })
+})
+
+describe('Glosa automática por limite diário (critério 4)', () => {
+  const cats: CategoriaCfg[] = [{ nome: 'Alimentação', exigeComprovante: true, limiteDiario: 150 }, { nome: 'Outros', exigeComprovante: true }]
+  it('soma o mesmo dia e categoria e glosa só o excedente', () => {
+    const r = aplicarLimiteDiario([
+      desp({ id: 'a', categoria: 'Alimentação', data: '2026-12-01', valor: 100 }),
+      desp({ id: 'b', categoria: 'Alimentação', data: '2026-12-01', valor: 80 }),
+      desp({ id: 'c', categoria: 'Alimentação', data: '2026-12-02', valor: 120 }),
+      desp({ id: 'd', categoria: 'Outros', data: '2026-12-01', valor: 900 }),
+    ], cats)
+    expect(r.map((d) => d.glosaAutomatica ?? 0)).toEqual([0, 30, 0, 0])
+    expect(r[1].justificativa).toBe('Excedente ao limite diário')
+    expect(r[0].justificativa).toBeUndefined()
+  })
+  it('alimentação de R$ 200 num dia com limite de R$ 150 glosa R$ 50', () => {
+    const [d] = aplicarLimiteDiario([desp({ categoria: 'Alimentação', valor: 200 })], cats)
+    expect(d.glosaAutomatica).toBe(50)
+  })
+  it('na conferência, aceitar mantém a glosa automática e glosar soma a ela', () => {
+    const d = desp({ categoria: 'Alimentação', valor: 200, glosaAutomatica: 50 })
+    expect(decidirDespesa(d, 'aceitar', 0, '')).toMatchObject({ situacao: 'glosada', aceito: 150, glosa: 50 })
+    expect(decidirDespesa(d, 'glosar', 20, 'Bebida')).toMatchObject({ situacao: 'glosada', aceito: 130, glosa: 70, justificativa: 'Bebida' })
+    expect(decidirDespesa(desp({ valor: 90 }), 'aceitar', 0, '')).toMatchObject({ situacao: 'aceita', aceito: 90, glosa: 0 })
+    expect(decidirDespesa(d, 'devolver', 0, 'Ilegível')).toMatchObject({ situacao: 'devolvida', aceito: 0, glosa: 0, comprovante: undefined })
   })
 })
 

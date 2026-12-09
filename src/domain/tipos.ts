@@ -23,6 +23,8 @@ export type SituacaoDespesa = 'lancada' | 'aceita' | 'glosada' | 'devolvida'
 export interface Despesa {
   id: string; categoria: Categoria; data: string; valor: number; descricao: string
   comprovante?: string; km?: number; situacao: SituacaoDespesa; aceito: number; glosa: number; justificativa?: string
+  /** Parte do valor acima do limite diário da categoria (glosa automática, critério 4). */
+  glosaAutomatica?: number
 }
 
 export interface Evento { quando: string; quem: string; perfil: string; decisao: string; comentario?: string }

@@ -7,6 +7,7 @@ const ITENS = [
   ['Matriz de permissões (C/V/E/A/I/*)', 'Ilegível na cópia disponível; as duas leituras se contradisseram. Permissões em src/domain/permissoes.ts, com // CONFIRMAR NA MATRIZ: quem registra reservas, quem vê/cria prestação (FIN) e quem cancela e quando.'],
   ['RN06, RN07, RN08 e RN11', 'Texto original indisponível. Deixadas como TODO em src/domain/regras.ts, sem comportamento inventado.'],
   ['Nomes das telas T02 a T04', 'Deduzidos; centralizados em NOMES_TELAS (src/domain/permissoes.ts).'],
+  ['Limite diário de hospedagem', 'A glosa automática soma os lançamentos do mesmo dia e categoria. Uma conta de hotel de várias noites lançada numa só data é glosada pelo limite de 1 diária. Confirmar se o viajante deve lançar por noite ou se o limite deve multiplicar pelas noites.'],
 ]
 export default function Lacunas() {
   return (

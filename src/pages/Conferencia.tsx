@@ -24,7 +24,7 @@ export default function Conferencia() {
   const agir = (acao: 'aceitar' | 'glosar' | 'devolver') => {
     if (!d) return
     const g = Number(glosa)
-    if (acao === 'glosar' && (!g || g <= 0 || g > d.valor)) return setErro('Informe uma glosa entre R$ 0,01 e o valor da despesa.')
+    if (acao === 'glosar' && (!g || g <= 0 || g > d.valor - (d.glosaAutomatica ?? 0))) return setErro('Informe uma glosa entre R$ 0,01 e o valor ainda não glosado da despesa.')
     if ((acao === 'glosar' || acao === 'devolver') && just.trim().length < 5) return setErro('A justificativa é obrigatória.')
     conferir(sel.id, d.id, acao, g, just)
     setGlosa(''); setJust(''); setErro('')
@@ -56,6 +56,7 @@ export default function Conferencia() {
           <Card titulo="Análise">
             {d && <div className="space-y-3 text-sm">
               <div className="flex justify-between"><span className="text-muted">Valor informado</span><span className="num font-semibold">{brl(d.valor)}</span></div>
+              {!!d.glosaAutomatica && <div className="flex justify-between text-[#9A6B12]"><span>Glosa automática (excedente ao limite diário)</span><span className="num font-semibold">{brl(d.glosaAutomatica)}</span></div>}
               <div className="flex justify-between"><span className="text-muted">Valor aceito</span><span className="num font-semibold text-ok">{brl(d.aceito)}</span></div>
               <div className="flex justify-between"><span className="text-muted">Valor glosado</span><span className="num font-semibold text-[#A33B3B]">{brl(d.glosa)}</span></div>
               {conferindo && <>

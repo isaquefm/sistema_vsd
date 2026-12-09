@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { somaDias } from './domain/formato'
 import { POLITICA, type Politica } from './domain/politica'
 import {
-  calcularEstimativa, calcularKm, calcularSaldo, limiteAdiantamento, podeEnviarPrestacao, proximoStatusAposGestor,
+  aplicarLimiteDiario, calcularEstimativa, calcularKm, decidirDespesa, calcularSaldo, limiteAdiantamento, podeEnviarPrestacao, proximoStatusAposGestor,
   statusInicial, totalAceito,
 } from './domain/regras'
 import { AUDITORIA_SEED, CATEGORIAS, HOJE_DEMO, NOTIFICACOES_SEED, PROJETOS, SETORES, USUARIOS, VIAGENS_SEED } from './domain/seed'
@@ -87,6 +87,8 @@ export const useStore = create<Estado>()(
           auditoria: audit ? [{ quando: agora(), quem: u.nome, acao: decisao, viagem: nova.numero }, ...s.auditoria] : s.auditoria,
         }))
       }
+      /** Critério 4: recalcula a glosa automática pelo limite diário das categorias. */
+      const limite = (ds: Despesa[]) => aplicarLimiteDiario(ds, get().categorias)
       const nomeViaj = (v: Viagem) => get().usuarios.find((u) => u.id === v.viajanteId)?.nome ?? ''
       return {
         ...inicial(),
@@ -161,24 +163,19 @@ export const useStore = create<Estado>()(
           mudar(id, () => ({ status: 'aguardando_prestacao', dataRetorno: get().hoje }), 'Retorno registrado', undefined,
             [{ para: v.viajanteId, texto: 'prestação de contas em até 5 dias úteis', rota: `/despesas?v=${id}` }], false)
         },
-        lancarDespesa: (id, d) => mudar(id, (v) => ({ despesas: [...v.despesas, { ...d, id: novoId('d'), situacao: 'lancada', aceito: 0, glosa: 0 }] }), `Despesa lançada: ${d.categoria}`, undefined, [], false),
+        lancarDespesa: (id, d) => mudar(id, (v) => ({ despesas: limite([...v.despesas, { ...d, id: novoId('d'), situacao: 'lancada', aceito: 0, glosa: 0 }]) }), `Despesa lançada: ${d.categoria}`, undefined, [], false),
         anexarComprovante: (id, despesaId, arquivo) => mudar(id, (v) => ({ despesas: v.despesas.map((x) => (x.id === despesaId ? { ...x, comprovante: arquivo } : x)) }), 'Comprovante anexado', undefined, [], false),
-        removerDespesa: (id, despesaId) => mudar(id, (v) => ({ despesas: v.despesas.filter((x) => x.id !== despesaId) }), 'Despesa removida', undefined, [], false),
+        removerDespesa: (id, despesaId) => mudar(id, (v) => ({ despesas: limite(v.despesas.filter((x) => x.id !== despesaId)) }), 'Despesa removida', undefined, [], false),
         enviarPrestacao: (id) => {
           const v = get().viagens.find((x) => x.id === id)!
           if (!podeEnviarPrestacao(v)) throw new Error('Há lançamentos sem comprovante.')
-          mudar(id, (x) => ({ status: 'prestacao_enviada', despesas: x.despesas.map((d) => (d.situacao === 'devolvida' ? { ...d, situacao: 'lancada' as const, justificativa: undefined } : d)) }),
+          mudar(id, (x) => ({ status: 'prestacao_enviada', despesas: limite(x.despesas.map((d) => (d.situacao === 'devolvida' ? { ...d, situacao: 'lancada' as const, justificativa: undefined } : d))) }),
             'Prestação de contas enviada', undefined, [{ para: 'FIN', texto: `prestação de ${nomeViaj(v)} para conferir`, rota: `/conferencia?v=${id}` }])
         },
-        iniciarConferencia: (id) => mudar(id, () => ({ status: 'em_conferencia' }), 'Conferência iniciada', undefined, [], false),
+        iniciarConferencia: (id) => mudar(id, (v) => ({ status: 'em_conferencia', despesas: limite(v.despesas) }), 'Conferência iniciada', undefined, [], false),
         conferir: (id, despesaId, acao, glosa, justificativa) =>
           mudar(id, (v) => ({
-            despesas: v.despesas.map((d) => {
-              if (d.id !== despesaId) return d
-              if (acao === 'aceitar') return { ...d, situacao: 'aceita' as const, aceito: d.valor, glosa: 0, justificativa: undefined }
-              if (acao === 'glosar') return { ...d, situacao: 'glosada' as const, aceito: Math.max(0, d.valor - glosa), glosa, justificativa }
-              return { ...d, situacao: 'devolvida' as const, aceito: 0, glosa: 0, comprovante: undefined, justificativa }
-            }),
+            despesas: limite(v.despesas).map((d) => (d.id === despesaId ? decidirDespesa(d, acao, glosa, justificativa) : d)),
           }), acao === 'aceitar' ? 'Despesa aceita' : acao === 'glosar' ? `Despesa glosada (R$ ${glosa.toFixed(2)})` : 'Despesa devolvida ao viajante', justificativa),
         concluirConferencia: (id) => {
           const v = get().viagens.find((x) => x.id === id)!

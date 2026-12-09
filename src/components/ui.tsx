@@ -279,7 +279,8 @@ export function ExpenseTable({ despesas, onRemover, onAnexar }: { despesas: Desp
               <td data-l="Data" className="num px-3">{dataBR(d.data)}</td>
               <td data-l="Categoria" className="px-3">{d.categoria}</td>
               <td data-l="Descrição" className="px-3">{d.descricao}{d.km ? <span className="num text-xs text-muted"> ({d.km} km)</span> : null}
-                {d.situacao === 'devolvida' && d.justificativa && <span className="block text-xs text-[#A33B3B]">Devolvida: {d.justificativa}</span>}</td>
+                {d.situacao === 'devolvida' && d.justificativa && <span className="block text-xs text-[#A33B3B]">Devolvida: {d.justificativa}</span>}
+                {!!d.glosaAutomatica && d.situacao !== 'devolvida' && <span className="num block text-xs font-medium text-[#9A6B12]">Glosa automática {brl(d.glosaAutomatica)} — Excedente ao limite diário</span>}</td>
               <td data-l="Valor" className="num px-3 text-right">{brl(d.valor)}</td>
               <td data-l="Comprovante" className="px-3">
                 {d.categoria === 'Quilometragem' ? <Tag tom="cancelado">Calculado</Tag> : d.comprovante ? <Tag tom="ok">✓ {d.comprovante}</Tag> : onAnexar ? (
