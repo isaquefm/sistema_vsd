@@ -1,6 +1,6 @@
 import { diffDias, somaDias } from './formato'
 import { POLITICA, type Politica } from './politica'
-import type { CategoriaCfg, Despesa, Estimativa, Perfil, Status, Trecho, Viagem } from './tipos'
+import type { Categoria, CategoriaCfg, Despesa, Estimativa, Perfil, Status, Trecho, Viagem } from './tipos'
 
 /** RN01 – dias de antecedência da primeira viagem aérea (null se não há trecho aéreo). */
 export function antecedenciaAerea(trechos: Trecho[], hoje: string): number | null {
@@ -61,9 +61,13 @@ export const bloqueadoPorPrestacao = (viagens: Viagem[], viajanteId: string, hoj
   viagens.filter((v) => v.viajanteId === viajanteId && prestacaoVencida(v, hoje, pol))
 
 /** Despesa sem comprovante não pode ser enviada (exceto quilometragem, que é calculada). */
-export const despesasSemComprovante = (v: Pick<Viagem, 'despesas'>) =>
-  v.despesas.filter((d) => d.categoria !== 'Quilometragem' && !d.comprovante)
-export const podeEnviarPrestacao = (v: Pick<Viagem, 'despesas'>) => v.despesas.length > 0 && despesasSemComprovante(v).length === 0
+/** Critério 6 – a exigência de comprovante vem da configuração da categoria (T04). Sem configuração: exige. */
+export const exigeComprovante = (categoria: Categoria, categorias: CategoriaCfg[]) =>
+  categorias.find((c) => c.nome === categoria)?.exigeComprovante ?? true
+export const despesasSemComprovante = (v: Pick<Viagem, 'despesas'>, categorias: CategoriaCfg[]) =>
+  v.despesas.filter((d) => exigeComprovante(d.categoria, categorias) && !d.comprovante)
+export const podeEnviarPrestacao = (v: Pick<Viagem, 'despesas'>, categorias: CategoriaCfg[]) =>
+  v.despesas.length > 0 && despesasSemComprovante(v, categorias).length === 0
 
 /** Estimativa automática (valores de referência da política mockada). */
 export function calcularEstimativa(

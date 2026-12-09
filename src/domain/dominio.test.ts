@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  aplicarLimiteDiario, bloqueadoPorPrestacao, decidirDespesa, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
+  aplicarLimiteDiario, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
   exigeJustificativaUrgencia, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
 import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, TRANSICOES } from './status'
+import { CATEGORIAS } from './seed'
 import type { CategoriaCfg, Despesa, Trecho, Viagem } from './tipos'
 
 const trecho = (data: string, transporte: Trecho['transporte'] = 'aereo'): Trecho => ({ id: 'x', origem: 'A', destino: 'B', data, transporte })
@@ -35,8 +36,16 @@ describe('Cenários de aceite', () => {
     expect('bloqueado' in statusInicial('DFI')).toBe(true)
   })
   it('7. despesa sem comprovante impede envio; km não exige', () => {
-    expect(podeEnviarPrestacao({ despesas: [desp({})] })).toBe(false)
-    expect(podeEnviarPrestacao({ despesas: [desp({ comprovante: 'a.pdf' }), desp({ categoria: 'Quilometragem', km: 10 })] })).toBe(true)
+    expect(podeEnviarPrestacao({ despesas: [desp({})] }, CATEGORIAS)).toBe(false)
+    expect(podeEnviarPrestacao({ despesas: [desp({ comprovante: 'a.pdf' }), desp({ categoria: 'Quilometragem', km: 10 })] }, CATEGORIAS)).toBe(true)
+  })
+  it('7b. a política de comprovante vem da configuração das categorias (critério 6)', () => {
+    const cfg: CategoriaCfg[] = [{ nome: 'Outros', exigeComprovante: false }, { nome: 'Quilometragem', exigeComprovante: true }]
+    expect(despesasSemComprovante({ despesas: [desp({ categoria: 'Outros' })] }, cfg)).toHaveLength(0)
+    expect(despesasSemComprovante({ despesas: [desp({ categoria: 'Quilometragem', km: 10 })] }, cfg)).toHaveLength(1)
+    expect(exigeComprovante('Outros', cfg)).toBe(false)
+    expect(exigeComprovante('Quilometragem', cfg)).toBe(true)
+    expect(exigeComprovante('Hospedagem', cfg)).toBe(true) // categoria sem configuração: exige por segurança
   })
   it('8. cancelar só antes da emissão', () => {
     expect(podeCancelar('aprovada')).toBe(true)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { brl } from '../domain/formato'
-import { calcularKm, diasUteisApos, podeEnviarPrestacao, despesasSemComprovante } from '../domain/regras'
+import { calcularKm, diasUteisApos, despesasSemComprovante, exigeComprovante, podeEnviarPrestacao } from '../domain/regras'
 import type { Categoria } from '../domain/tipos'
 import { useStore, useUsuario } from '../store'
 import { Alerta, Button, Card, DeadlineProgress, EmptyState, ExpenseTable, Field, FinancialSummary, inputCls, PageHeader, StatusBadge, Tag, TripHeader } from '../components/ui'
@@ -25,22 +25,24 @@ export default function Despesas() {
   if (!sel) return (<><PageHeader titulo="Prestação de contas" /><EmptyState titulo="Nada pendente" texto="Quando você registrar o retorno de uma viagem, a prestação aparece aqui." /></>)
   const editavel = sel.status === 'aguardando_prestacao' || sel.status === 'devolvida'
   const usados = sel.dataRetorno ? diasUteisApos(sel.dataRetorno, hoje) : 0
-  const faltam = despesasSemComprovante(sel).length
+  const faltam = despesasSemComprovante(sel, categorias).length
   const limiteCat = categorias.find((c) => c.nome === cat)?.limiteDiario
+  const kmExigeComp = exigeComprovante('Quilometragem', categorias)
 
   const lancar = () => {
     const v = Number(valor)
     if (!v || v <= 0) return setErro('Informe um valor maior que zero.')
     if (!desc.trim()) return setErro('Descreva a despesa.')
-    if (!arq) return setErro('Anexe o comprovante (obrigatório).')
-    lancarDespesa(sel.id, { categoria: cat, data, valor: v, descricao: desc, comprovante: arq })
+    if (!arq && exigeComprovante(cat, categorias)) return setErro(`Anexe o comprovante (obrigatório para ${cat}).`)
+    lancarDespesa(sel.id, { categoria: cat, data, valor: v, descricao: desc, comprovante: arq || undefined })
     setValor(''); setDesc(''); setArq(''); setErro('')
   }
   const lancarKm = () => {
     const k = Number(km)
     if (!k || k <= 0) return setErro('Informe os quilômetros.')
-    lancarDespesa(sel.id, { categoria: 'Quilometragem', data, valor: calcularKm(k, politica), km: k, descricao: `Quilometragem ${k} km × ${brl(politica.valorKm)}` })
-    setKm(''); setErro('')
+    if (!arq && kmExigeComp) return setErro('Anexe o comprovante (obrigatório para Quilometragem).')
+    lancarDespesa(sel.id, { categoria: 'Quilometragem', data, valor: calcularKm(k, politica), km: k, descricao: `Quilometragem ${k} km × ${brl(politica.valorKm)}`, comprovante: arq || undefined })
+    setKm(''); setArq(''); setErro('')
   }
 
   return (
@@ -64,7 +66,7 @@ export default function Despesas() {
                   </div>
                   {limiteCat !== undefined && <p className="num mt-2 text-xs text-muted">Limite diário de {cat}: {brl(limiteCat)}. O que passar disso no mesmo dia é glosado automaticamente.</p>}
                   <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <label className="cursor-pointer rounded-lg border border-[#C9D3DD] px-3 py-2 text-sm font-semibold hover:bg-ice-100">{arq ? `✓ ${arq}` : 'Anexar comprovante'}
+                    <label className="cursor-pointer rounded-lg border border-[#C9D3DD] px-3 py-2 text-sm font-semibold hover:bg-ice-100">{arq ? `✓ ${arq}` : exigeComprovante(cat, categorias) ? 'Anexar comprovante (obrigatório)' : 'Anexar comprovante (opcional)'}
                       <input type="file" className="sr-only" onChange={(e) => setArq(e.target.files?.[0]?.name ?? '')} /></label>
                     {arq && <button className="text-xs text-[#A33B3B] underline" onClick={() => setArq('')}>Remover</button>}
                     <Button onClick={lancar}>Lançar despesa</Button>
@@ -77,11 +79,12 @@ export default function Despesas() {
                     <p className="num pb-2 text-sm">× {brl(politica.valorKm)}/km = <strong>{brl(calcularKm(Number(km) || 0, politica))}</strong></p>
                     <Button variante="secundario" onClick={lancarKm}>Lançar quilometragem</Button>
                   </div>
+                  {kmExigeComp && <p className="mt-2 text-xs text-muted">A política atual exige comprovante também para quilometragem: use o botão de anexo acima.</p>}
                 </Card>
               </>
             )}
             <Card titulo="Lançamentos" acao={<StatusBadge status={sel.status} />}>
-              <ExpenseTable despesas={sel.despesas} onRemover={editavel ? (id) => removerDespesa(sel.id, id) : undefined} onAnexar={editavel ? (id, n) => anexarComprovante(sel.id, id, n) : undefined} />
+              <ExpenseTable despesas={sel.despesas} isento={(d) => !exigeComprovante(d.categoria, categorias)} onRemover={editavel ? (id) => removerDespesa(sel.id, id) : undefined} onAnexar={editavel ? (id, n) => anexarComprovante(sel.id, id, n) : undefined} />
             </Card>
           </div>
           <div className="space-y-4">
@@ -89,7 +92,7 @@ export default function Despesas() {
             {editavel && (
               <Card>
                 {faltam > 0 && <p className="mb-2 text-sm font-medium text-[#A33B3B]" role="alert">{faltam} lançamento(s) sem comprovante.</p>}
-                <Button className="w-full" disabled={!podeEnviarPrestacao(sel)} onClick={() => { enviarPrestacao(sel.id); nav('/') }}>Enviar prestação</Button>
+                <Button className="w-full" disabled={!podeEnviarPrestacao(sel, categorias)} onClick={() => { enviarPrestacao(sel.id); nav('/') }}>Enviar prestação</Button>
                 {sel.despesas.length === 0 && <p className="mt-2 text-xs text-muted">Lance ao menos uma despesa.</p>}
               </Card>
             )}

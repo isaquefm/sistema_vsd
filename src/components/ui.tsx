@@ -265,7 +265,7 @@ export function ReceiptViewer({ nome }: { nome?: string }) {
   )
 }
 
-export function ExpenseTable({ despesas, onRemover, onAnexar }: { despesas: Despesa[]; onRemover?: (id: string) => void; onAnexar?: (id: string, nome: string) => void }) {
+export function ExpenseTable({ despesas, isento = (d) => d.categoria === 'Quilometragem', onRemover, onAnexar }: { despesas: Despesa[]; isento?: (d: Despesa) => boolean; onRemover?: (id: string) => void; onAnexar?: (id: string, nome: string) => void }) {
   if (!despesas.length) return <p className="py-6 text-center text-sm text-muted">Nenhum lançamento ainda.</p>
   return (
     <div className="overflow-x-auto">
@@ -283,7 +283,7 @@ export function ExpenseTable({ despesas, onRemover, onAnexar }: { despesas: Desp
                 {!!d.glosaAutomatica && d.situacao !== 'devolvida' && <span className="num block text-xs font-medium text-[#9A6B12]">Glosa automática {brl(d.glosaAutomatica)} — Excedente ao limite diário</span>}</td>
               <td data-l="Valor" className="num px-3 text-right">{brl(d.valor)}</td>
               <td data-l="Comprovante" className="px-3">
-                {d.categoria === 'Quilometragem' ? <Tag tom="cancelado">Calculado</Tag> : d.comprovante ? <Tag tom="ok">✓ {d.comprovante}</Tag> : onAnexar ? (
+                {d.comprovante ? <Tag tom="ok">✓ {d.comprovante}</Tag> : isento(d) ? <Tag tom="cancelado">{d.categoria === 'Quilometragem' ? 'Calculado' : 'Dispensado'}</Tag> : onAnexar ? (
                   <label className="cursor-pointer rounded-lg border border-[#E2B4B4] px-2 py-1 text-xs font-semibold text-[#A33B3B] hover:bg-[#F8E5E5]">
                     Anexar comprovante
                     <input type="file" className="sr-only" onChange={(e) => e.target.files?.[0] && onAnexar(d.id, e.target.files[0].name)} />

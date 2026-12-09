@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { somaDias } from './domain/formato'
 import { POLITICA, type Politica } from './domain/politica'
 import {
-  aplicarLimiteDiario, calcularEstimativa, calcularKm, decidirDespesa, calcularSaldo, limiteAdiantamento, podeEnviarPrestacao, proximoStatusAposGestor,
+  aplicarLimiteDiario, calcularEstimativa, calcularKm, decidirDespesa, calcularSaldo, exigeComprovante, limiteAdiantamento, podeEnviarPrestacao, proximoStatusAposGestor,
   statusInicial, totalAceito,
 } from './domain/regras'
 import { AUDITORIA_SEED, CATEGORIAS, HOJE_DEMO, NOTIFICACOES_SEED, PROJETOS, SETORES, USUARIOS, VIAGENS_SEED } from './domain/seed'
@@ -163,12 +163,15 @@ export const useStore = create<Estado>()(
           mudar(id, () => ({ status: 'aguardando_prestacao', dataRetorno: get().hoje }), 'Retorno registrado', undefined,
             [{ para: v.viajanteId, texto: 'prestação de contas em até 5 dias úteis', rota: `/despesas?v=${id}` }], false)
         },
-        lancarDespesa: (id, d) => mudar(id, (v) => ({ despesas: limite([...v.despesas, { ...d, id: novoId('d'), situacao: 'lancada', aceito: 0, glosa: 0 }]) }), `Despesa lançada: ${d.categoria}`, undefined, [], false),
+        lancarDespesa: (id, d) => {
+          if (exigeComprovante(d.categoria, get().categorias) && !d.comprovante) throw new Error(`Critério 6: ${d.categoria} exige comprovante.`)
+          mudar(id, (v) => ({ despesas: limite([...v.despesas, { ...d, id: novoId('d'), situacao: 'lancada', aceito: 0, glosa: 0 }]) }), `Despesa lançada: ${d.categoria}`, undefined, [], false)
+        },
         anexarComprovante: (id, despesaId, arquivo) => mudar(id, (v) => ({ despesas: v.despesas.map((x) => (x.id === despesaId ? { ...x, comprovante: arquivo } : x)) }), 'Comprovante anexado', undefined, [], false),
         removerDespesa: (id, despesaId) => mudar(id, (v) => ({ despesas: limite(v.despesas.filter((x) => x.id !== despesaId)) }), 'Despesa removida', undefined, [], false),
         enviarPrestacao: (id) => {
           const v = get().viagens.find((x) => x.id === id)!
-          if (!podeEnviarPrestacao(v)) throw new Error('Há lançamentos sem comprovante.')
+          if (!podeEnviarPrestacao(v, get().categorias)) throw new Error('Há lançamentos sem comprovante.')
           mudar(id, (x) => ({ status: 'prestacao_enviada', despesas: limite(x.despesas.map((d) => (d.situacao === 'devolvida' ? { ...d, situacao: 'lancada' as const, justificativa: undefined } : d))) }),
             'Prestação de contas enviada', undefined, [{ para: 'FIN', texto: `prestação de ${nomeViaj(v)} para conferir`, rota: `/conferencia?v=${id}` }])
         },
