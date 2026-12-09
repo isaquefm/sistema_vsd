@@ -12,16 +12,16 @@ INSERT INTO setores (id, nome) VALUES ('s4', 'Comercial');
 INSERT INTO setores (id, nome) VALUES ('s5', 'Diretoria');
 
 -- usuários
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_renata', 'Renata Alves', 'renata.alves@nexa.com.br', '$2b$10$fgPPxGC0zklQX1E8N3VApuhT9KzauuhK94onYjQrUdc0AHK/A/9jG', 'VIA', 's1', 'u_carlos', 1);
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_carlos', 'Carlos Menezes', 'carlos.menezes@nexa.com.br', '$2b$10$fgPPxGC0zklQX1E8N3VApuhT9KzauuhK94onYjQrUdc0AHK/A/9jG', 'GES', 's1', NULL, 1);
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_paula', 'Paula Rocha', 'paula.rocha@nexa.com.br', '$2b$10$fgPPxGC0zklQX1E8N3VApuhT9KzauuhK94onYjQrUdc0AHK/A/9jG', 'AGV', 's2', NULL, 1);
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_marcos', 'Marcos Lima', 'marcos.lima@nexa.com.br', '$2b$10$fgPPxGC0zklQX1E8N3VApuhT9KzauuhK94onYjQrUdc0AHK/A/9jG', 'FIN', 's3', NULL, 1);
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_helena', 'Helena Duarte', 'helena.duarte@nexa.com.br', '$2b$10$fgPPxGC0zklQX1E8N3VApuhT9KzauuhK94onYjQrUdc0AHK/A/9jG', 'DFI', 's5', NULL, 1);
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_admin', 'Admin Nexa', 'admin@nexa.com.br', '$2b$10$fgPPxGC0zklQX1E8N3VApuhT9KzauuhK94onYjQrUdc0AHK/A/9jG', 'ADM', 's3', NULL, 1);
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_joao', 'João Pires', 'joao.pires@nexa.com.br', '$2b$10$fgPPxGC0zklQX1E8N3VApuhT9KzauuhK94onYjQrUdc0AHK/A/9jG', 'VIA', 's1', 'u_carlos', 1);
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_ana', 'Ana Bastos', 'ana.bastos@nexa.com.br', '$2b$10$fgPPxGC0zklQX1E8N3VApuhT9KzauuhK94onYjQrUdc0AHK/A/9jG', 'VIA', 's4', 'u_carlos', 1);
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_lucas', 'Lucas Reis', 'lucas.reis@nexa.com.br', '$2b$10$fgPPxGC0zklQX1E8N3VApuhT9KzauuhK94onYjQrUdc0AHK/A/9jG', 'VIA', 's1', 'u_carlos', 1);
-INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_pedro', 'Pedro Nogueira', 'pedro.nogueira@nexa.com.br', '$2b$10$fgPPxGC0zklQX1E8N3VApuhT9KzauuhK94onYjQrUdc0AHK/A/9jG', 'VIA', 's4', NULL, 0);
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_renata', 'Renata Alves', 'renata.alves@nexa.com.br', '$2b$10$6FpOmqlXxhjXXE9hyZ5XDOQQ7.VZeBjB6yFOwc7FrCo4q1bWLpXye', 'VIA', 's1', 'u_carlos', 1);
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_carlos', 'Carlos Menezes', 'carlos.menezes@nexa.com.br', '$2b$10$6FpOmqlXxhjXXE9hyZ5XDOQQ7.VZeBjB6yFOwc7FrCo4q1bWLpXye', 'GES', 's1', NULL, 1);
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_paula', 'Paula Rocha', 'paula.rocha@nexa.com.br', '$2b$10$6FpOmqlXxhjXXE9hyZ5XDOQQ7.VZeBjB6yFOwc7FrCo4q1bWLpXye', 'AGV', 's2', NULL, 1);
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_marcos', 'Marcos Lima', 'marcos.lima@nexa.com.br', '$2b$10$6FpOmqlXxhjXXE9hyZ5XDOQQ7.VZeBjB6yFOwc7FrCo4q1bWLpXye', 'FIN', 's3', NULL, 1);
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_helena', 'Helena Duarte', 'helena.duarte@nexa.com.br', '$2b$10$6FpOmqlXxhjXXE9hyZ5XDOQQ7.VZeBjB6yFOwc7FrCo4q1bWLpXye', 'DFI', 's5', NULL, 1);
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_admin', 'Admin Nexa', 'admin@nexa.com.br', '$2b$10$6FpOmqlXxhjXXE9hyZ5XDOQQ7.VZeBjB6yFOwc7FrCo4q1bWLpXye', 'ADM', 's3', NULL, 1);
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_joao', 'João Pires', 'joao.pires@nexa.com.br', '$2b$10$6FpOmqlXxhjXXE9hyZ5XDOQQ7.VZeBjB6yFOwc7FrCo4q1bWLpXye', 'VIA', 's1', 'u_carlos', 1);
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_ana', 'Ana Bastos', 'ana.bastos@nexa.com.br', '$2b$10$6FpOmqlXxhjXXE9hyZ5XDOQQ7.VZeBjB6yFOwc7FrCo4q1bWLpXye', 'VIA', 's4', 'u_carlos', 1);
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_lucas', 'Lucas Reis', 'lucas.reis@nexa.com.br', '$2b$10$6FpOmqlXxhjXXE9hyZ5XDOQQ7.VZeBjB6yFOwc7FrCo4q1bWLpXye', 'VIA', 's1', 'u_carlos', 1);
+INSERT INTO usuarios (id, nome, email, senha_hash, perfil, setor_id, gestor_id, ativo) VALUES ('u_pedro', 'Pedro Nogueira', 'pedro.nogueira@nexa.com.br', '$2b$10$6FpOmqlXxhjXXE9hyZ5XDOQQ7.VZeBjB6yFOwc7FrCo4q1bWLpXye', 'VIA', 's4', NULL, 0);
 UPDATE setores SET gestor_id = 'u_carlos' WHERE id = 's1';
 UPDATE setores SET gestor_id = 'u_paula' WHERE id = 's2';
 UPDATE setores SET gestor_id = 'u_marcos' WHERE id = 's3';

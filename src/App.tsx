@@ -10,6 +10,7 @@ import Lacunas from './pages/Lacunas'
 import Login from './pages/Login'
 import Painel from './pages/Painel'
 import Pendencias from './pages/Pendencias'
+import Perfil from './pages/Perfil'
 import Reservas from './pages/Reservas'
 import SolicitarViagem from './pages/SolicitarViagem'
 import { DetalheViagem, ListaViagens } from './pages/Viagens'
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="relatorios" element={<Painel />} />
           <Route path="admin" element={<Admin />} />
           <Route path="lacunas" element={<Lacunas />} />
+          <Route path="perfil" element={<Perfil />} />
         </Route>
       ) : null}
       <Route path="*" element={<Navigate to={logado ? '/' : '/login'} replace />} />

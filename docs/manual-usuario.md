@@ -4,6 +4,9 @@ O SVD acompanha a viagem a trabalho do pedido até o acerto de contas.
 Ao entrar, cada pessoa vê **Minhas pendências**: a lista do que está esperando por ela, com prazo e prioridade.
 O sino no topo mostra as notificações. Toda ação fica registrada no histórico da viagem.
 
+**Meu perfil:** clique no seu nome, no topo, para ver seus dados e trocar a senha.
+**Histórico:** no detalhe da viagem, o histórico pode ser filtrado por texto (ação, comentário ou pessoa) e por perfil.
+
 **Entrar:** use seu e-mail e senha. Se esquecer a senha, clique em *Esqueci minha senha*: você recebe um link válido por 1 hora.
 (Na demonstração, a senha de todos é `Svd@2026`, e o link aparece no console do servidor.)
 

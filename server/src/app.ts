@@ -55,6 +55,15 @@ export function criarApp(db: DB, op: Opcoes = {}) {
 
   app.use('/api', auth)
   app.get('/api/eu', (req, res) => res.json(req.usuario))
+  app.post('/api/eu/senha', (req, res) => {
+    const u = req.usuario!
+    const r = login(db, u.email, String(req.body?.atual ?? ''))
+    if ('erro' in r) return res.status(400).json({ erro: 'Senha atual incorreta.' })
+    if (!senhaValida(req.body?.nova)) return res.status(400).json({ erro: REGRA_SENHA })
+    repo.trocarSenha(db, u.id, hashSenha(req.body.nova))
+    repo.auditar(db, agora(), u, 'Senha alterada pelo próprio usuário')
+    res.json({ ok: true })
+  })
 
   // ------------------------------------------------------------ leitura
   const visiveis = (u: Usuario) => (u.perfil === 'VIA' ? repo.lerViagens(db, { viajanteId: u.id }) : repo.lerViagens(db))

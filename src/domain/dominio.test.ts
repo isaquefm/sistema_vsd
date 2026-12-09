@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  aplicarGlosasAutomaticas, podeDevolverParaAjuste, csvCustosPorCliente, custoPorCliente, custoPorProjeto, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
+  aplicarGlosasAutomaticas, filtrarHistorico, podeDevolverParaAjuste, csvCustosPorCliente, custoPorCliente, custoPorProjeto, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
   exigeJustificativaUrgencia, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
 import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, STATUS_INFO, TRANSICOES } from './status'
@@ -173,5 +173,22 @@ describe('T06 – devolver solicitação para ajuste', () => {
   it('não devolve depois de aprovada nem a própria viagem (RN03)', () => {
     expect(podeDevolverParaAjuste(v('aprovada'), { id: 'u_carlos', perfil: 'GES' })).toBe(false)
     expect(podeDevolverParaAjuste({ ...v('aguardando_gestor'), viajanteId: 'u_carlos' }, { id: 'u_carlos', perfil: 'GES' })).toBe(false)
+  })
+})
+
+describe('Histórico da viagem – filtro', () => {
+  const h = [
+    { quando: '2026-12-01T09:00', quem: 'Renata Alves', perfil: 'Viajante', decisao: 'Solicitação enviada' },
+    { quando: '2026-12-02T10:00', quem: 'Carlos Menezes', perfil: 'Gestor', decisao: 'Devolvida para ajuste', comentario: 'Ajustar as datas' },
+    { quando: '2026-12-03T11:00', quem: 'Marcos Lima', perfil: 'Financeiro', decisao: 'Despesa glosada (R$ 20.00)', comentario: 'Bebida alcoólica' },
+  ]
+  it('filtra por texto em decisão, comentário ou autor, sem diferenciar acento e maiúscula', () => {
+    expect(filtrarHistorico(h, { texto: 'ALCOOLICA' }).map((e) => e.quem)).toEqual(['Marcos Lima'])
+    expect(filtrarHistorico(h, { texto: 'carlos' })).toHaveLength(1)
+    expect(filtrarHistorico(h, { texto: 'solicitação' })).toHaveLength(1)
+  })
+  it('filtra por perfil e devolve tudo sem filtro', () => {
+    expect(filtrarHistorico(h, { perfil: 'Gestor' }).map((e) => e.decisao)).toEqual(['Devolvida para ajuste'])
+    expect(filtrarHistorico(h, {})).toHaveLength(3)
   })
 })

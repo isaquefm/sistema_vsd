@@ -1,6 +1,6 @@
 import { diffDias, somaDias } from './formato'
 import { POLITICA, type Politica } from './politica'
-import type { Categoria, CategoriaCfg, Despesa, Estimativa, Perfil, Projeto, Status, Trecho, Viagem } from './tipos'
+import type { Categoria, CategoriaCfg, Despesa, Estimativa, Evento, Perfil, Projeto, Status, Trecho, Viagem } from './tipos'
 
 /** RN01 – dias de antecedência da primeira viagem aérea (null se não há trecho aéreo). */
 export function antecedenciaAerea(trechos: Trecho[], hoje: string): number | null {
@@ -188,4 +188,12 @@ export const csvCustosPorCliente = (linhas: CustoCliente[]) =>
 export function podeDevolverParaAjuste(v: Pick<Viagem, 'status' | 'viajanteId'>, u: { id: string; perfil: Perfil }): boolean {
   if (v.viajanteId === u.id) return false
   return (v.status === 'aguardando_gestor' && u.perfil === 'GES') || (v.status === 'aguardando_diretoria' && u.perfil === 'DFI')
+}
+
+const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+/** Filtro do histórico de atividades da viagem: texto (decisão, comentário, autor) e perfil. */
+export function filtrarHistorico(eventos: Evento[], filtro: { texto?: string; perfil?: string }): Evento[] {
+  const t = normalizar(filtro.texto?.trim() ?? '')
+  return eventos.filter((e) =>
+    (!filtro.perfil || e.perfil === filtro.perfil) && (!t || normalizar(`${e.decisao} ${e.comentario ?? ''} ${e.quem}`).includes(t)))
 }

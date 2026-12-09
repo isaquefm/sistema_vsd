@@ -61,6 +61,15 @@ describe('autenticação e perfil', () => {
   })
 })
 
+describe('Perfil do usuário', () => {
+  it('troca a própria senha conferindo a senha atual', async () => {
+    expect((await como('renata').post('/api/eu/senha', { atual: 'errada123', nova: 'NovaSenha123' })).status).toBe(400)
+    expect((await como('renata').post('/api/eu/senha', { atual: SENHA_DEMO, nova: 'curta' })).status).toBe(400)
+    expect((await como('renata').post('/api/eu/senha', { atual: SENHA_DEMO, nova: 'NovaSenha123' })).status).toBe(200)
+    expect((await request(app).post('/api/auth/login').send({ email: EMAILS.renata, senha: 'NovaSenha123' })).status).toBe(200)
+  })
+})
+
 describe('RN02 – alçadas de aprovação', () => {
   it('R$ 8.000 passa pelo gestor e depois pela diretoria; gestor não decide a 2ª alçada', async () => {
     const criada = await como('renata').post('/api/viagens', solicitacao(10))

@@ -16,7 +16,7 @@ const ICONES: Record<ItemMenu, typeof Plane> = {
 }
 const TITULOS: Record<string, string> = {
   '/': 'Minhas pendências', '/viagens': 'Viagens', '/viagens/nova': 'Solicitar viagem', '/aprovacoes': 'Aprovar viagem', '/reservas': 'Reservas e adiantamento',
-  '/despesas': 'Prestação de contas', '/conferencia': 'Conferência e acerto', '/admin': 'Administração', '/relatorios': 'Painel de custos', '/lacunas': 'Regras em aberto',
+  '/despesas': 'Prestação de contas', '/conferencia': 'Conferência e acerto', '/admin': 'Administração', '/relatorios': 'Painel de custos', '/lacunas': 'Regras em aberto', '/perfil': 'Meu perfil',
 }
 
 export function Shell(): ReactNode {
@@ -93,7 +93,7 @@ export function Shell(): ReactNode {
             )}
           </div>
           <div className="flex items-center gap-2 text-sm">
-            <span className="hidden max-w-[160px] truncate font-medium sm:block" title={u.email}>{u.nome}</span>
+            <Link to="/perfil" className="hidden max-w-[160px] truncate font-medium text-teal-700 underline-offset-2 hover:underline sm:block" title="Meu perfil">{u.nome}</Link>
             <Button variante="secundario" className="h-9 px-3 text-xs" onClick={() => { sair(); nav('/login') }}><LogOut size={14} /> Sair</Button>
           </div>
         </header>

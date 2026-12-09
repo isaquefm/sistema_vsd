@@ -2,9 +2,9 @@ import { abrirComprovante } from '../api'
 import {
   AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, Clock, FileText, Plane, Trash2, X, XCircle,
 } from 'lucide-react'
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { brl, dataBR, dataHoraBR, diffDias } from '../domain/formato'
-import { resumoAcerto } from '../domain/regras'
+import { filtrarHistorico, resumoAcerto } from '../domain/regras'
 import { ORDEM, STATUS_INFO, type Tom } from '../domain/status'
 import type { Despesa, Estimativa, Evento, Status, Trecho, Viagem } from '../domain/tipos'
 
@@ -305,5 +305,19 @@ export function ExpenseTable({ despesas, isento = (d) => d.categoria === 'Quilom
 }
 
 export function ApprovalPanel({ historico }: { historico: Evento[] }) {
-  return <Card titulo="Histórico e auditoria"><TripTimeline eventos={historico} /></Card>
+  const [texto, setTexto] = useState('')
+  const [perfil, setPerfil] = useState('')
+  const perfis = [...new Set(historico.map((e) => e.perfil))]
+  const lista = filtrarHistorico(historico, { texto, perfil })
+  return (
+    <Card titulo="Histórico e auditoria" acao={<span className="num text-xs text-muted">{lista.length} de {historico.length}</span>}>
+      {historico.length > 3 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          <input aria-label="Filtrar histórico" placeholder="Filtrar por ação, comentário ou pessoa" className={inputCls + ' max-w-xs'} value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <select aria-label="Perfil" className={inputCls + ' max-w-48'} value={perfil} onChange={(e) => setPerfil(e.target.value)}><option value="">Todos os perfis</option>{perfis.map((p) => <option key={p}>{p}</option>)}</select>
+        </div>
+      )}
+      {lista.length ? <TripTimeline eventos={lista} /> : <p className="py-4 text-center text-sm text-muted">Nenhum evento com esse filtro.</p>}
+    </Card>
+  )
 }
