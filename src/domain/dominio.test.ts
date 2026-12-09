@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  aplicarGlosasAutomaticas, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
+  aplicarGlosasAutomaticas, csvCustosPorCliente, custoPorCliente, custoPorProjeto, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
   exigeJustificativaUrgencia, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
 import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, TRANSICOES } from './status'
-import { CATEGORIAS } from './seed'
+import { CATEGORIAS, PROJETOS, VIAGENS_SEED } from './seed'
 import type { CategoriaCfg, Despesa, Trecho, Viagem } from './tipos'
 
 const trecho = (data: string, transporte: Trecho['transporte'] = 'aereo'): Trecho => ({ id: 'x', origem: 'A', destino: 'B', data, transporte })
@@ -126,5 +126,30 @@ describe('Despesa pessoal não reembolsável', () => {
     expect(resumoAcerto({ adiantamentoLiberado: 800, despesas })).toEqual({
       adiantamento: 800, lancadoReembolsavel: 650, aprovado: 650, glosado: 0, pessoal: 100, saldo: 150,
     })
+  })
+})
+
+describe('Custo total por projeto (critério 8)', () => {
+  it('soma reservas emitidas + despesas aceitas (ou lançadas), sem canceladas — dados do seed', () => {
+    const r = custoPorProjeto(VIAGENS_SEED, PROJETOS)
+    const real = Object.fromEntries(r.map((p) => [p.codigo, p.realizado]))
+    expect(real).toEqual({ 'PRJ-014': 10110, 'PRJ-021': 1362, 'PRJ-030': 5420, 'PRJ-033': 5022, 'PRJ-009': 4040 })
+    expect(r.find((p) => p.codigo === 'PRJ-033')?.viagens).toBe(3) // a VG-00121 cancelada fica de fora
+  })
+  it('despesa pessoal e reserva não emitida não entram no custo', () => {
+    const v = { ...VIAGENS_SEED[0], status: 'aprovada' as const, projetoId: 'p14',
+      reservas: [{ id: 'r', tipo: 'Passagem' as const, descricao: '', fornecedor: '', localizador: '', valor: 999, estimado: 0, emitida: false }],
+      despesas: [desp({ categoria: 'Despesa pessoal', valor: 50 }), desp({ valor: 30 })] }
+    expect(custoPorProjeto([v], PROJETOS).find((p) => p.id === 'p14')?.realizado).toBe(30)
+  })
+  it('agrupa por cliente e exporta CSV', () => {
+    const projs = [...PROJETOS, { id: 'px', codigo: 'PRJ-099', nome: 'Extra', cliente: 'Grupo Aurora', ativo: true }]
+    const vs = [...VIAGENS_SEED, { ...VIAGENS_SEED[9], id: 'vx', projetoId: 'px' }]
+    const c = custoPorCliente(vs, projs)
+    expect(c.find((x) => x.cliente === 'Grupo Aurora')).toMatchObject({ projetos: 2, realizado: 10110 + 4690 })
+    const csv = csvCustosPorCliente(c)
+    expect(csv.split('\n')[0]).toBe('Cliente;Projetos;Viagens;Estimado;Realizado')
+    expect(csv).toContain('Grupo Aurora;2;4;')
+    expect(csv).toContain(';14800,00')
   })
 })

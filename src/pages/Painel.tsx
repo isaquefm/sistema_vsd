@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { brl } from '../domain/formato'
-import { prestacaoVencida, totalAceito, totalGlosado } from '../domain/regras'
+import { csvCustosPorCliente, custoPorCliente, custoPorProjeto, custoViagem, prestacaoVencida, totalAceito, totalGlosado } from '../domain/regras'
 import { useStore } from '../store'
-import { Card, EmptyState, inputCls, KpiCard, PageHeader, StatusBadge } from '../components/ui'
+import { Button, Card, EmptyState, inputCls, KpiCard, PageHeader, StatusBadge } from '../components/ui'
+import { Download } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 const CORES = ['#24A6A0', '#1D3C59', '#D9A441', '#3478C5', '#8FA3B5', '#C94C4C']
@@ -14,11 +15,15 @@ export default function Painel() {
   const [setor, setSetor] = useState('')
   const [foco, setFoco] = useState<string | null>(null)
   const dados = useMemo(() => viagens.filter((v) => v.status !== 'cancelada' && (!proj || v.projetoId === proj) && (!setor || usuarios.find((u) => u.id === v.viajanteId)?.setor === setor)), [viagens, proj, setor, usuarios])
-  const real = (v: (typeof viagens)[number]) => totalAceito(v) || v.despesas.reduce((s, d) => s + d.valor, 0)
-  const porProjeto = projetos.map((p) => {
-    const vs = dados.filter((v) => v.projetoId === p.id)
-    return { id: p.id, nome: p.codigo, estimado: vs.reduce((s, v) => s + v.estimativa.total, 0), realizado: vs.reduce((s, v) => s + real(v), 0) }
-  }).filter((p) => p.estimado > 0)
+  const real = custoViagem
+  const porProjeto = custoPorProjeto(dados, projetos).map((p) => ({ ...p, nome: p.codigo })).filter((p) => p.viagens > 0)
+  const porCliente = custoPorCliente(dados, projetos).filter((c) => c.viagens > 0)
+  const exportarCsv = () => {
+    const blob = new Blob(['﻿' + csvCustosPorCliente(porCliente)], { type: 'text/csv;charset=utf-8' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob); a.download = `custos-por-cliente-${hoje}.csv`; a.click()
+    URL.revokeObjectURL(a.href)
+  }
   const porCat: Record<string, number> = {}
   dados.forEach((v) => v.despesas.forEach((d) => { porCat[d.categoria] = (porCat[d.categoria] ?? 0) + d.valor }))
   const rosca = Object.entries(porCat).map(([name, value]) => ({ name, value }))
@@ -57,6 +62,13 @@ export default function Painel() {
               <ol className="space-y-2 text-sm">{[...porProjeto].sort((a, b) => b.realizado - a.realizado).map((p, i) => <li key={p.id} className="flex justify-between"><span>{i + 1}. {p.nome} {projetos.find((x) => x.id === p.id)?.nome}</span><span className="num font-semibold">{brl(p.realizado)}</span></li>)}</ol>
             </Card>
           </div>
+          <Card titulo="Custos reembolsáveis por cliente" acao={<Button variante="secundario" onClick={exportarCsv}><Download size={16} /> Exportar CSV</Button>}>
+            <div className="overflow-x-auto"><table className="w-full text-sm">
+              <thead><tr className="h-10 bg-[#F0F4F7] text-left text-xs font-semibold text-muted"><th className="px-3">Cliente</th><th className="px-3 text-right">Projetos</th><th className="px-3 text-right">Viagens</th><th className="px-3 text-right">Estimado</th><th className="px-3 text-right">Realizado</th></tr></thead>
+              <tbody>{porCliente.map((c) => <tr key={c.cliente} className="h-11 border-b border-linha"><td className="px-3">{c.cliente}</td><td className="num px-3 text-right">{c.projetos}</td><td className="num px-3 text-right">{c.viagens}</td><td className="num px-3 text-right">{brl(c.estimado)}</td><td className="num px-3 text-right font-semibold">{brl(c.realizado)}</td></tr>)}</tbody>
+            </table></div>
+            <p className="mt-2 text-xs text-muted">Realizado = reservas emitidas + despesas aceitas (ou lançadas, se ainda não conferidas). Despesas pessoais e viagens canceladas não entram.</p>
+          </Card>
         </div>
       )}
     </>

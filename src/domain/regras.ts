@@ -1,6 +1,6 @@
 import { diffDias, somaDias } from './formato'
 import { POLITICA, type Politica } from './politica'
-import type { Categoria, CategoriaCfg, Despesa, Estimativa, Perfil, Status, Trecho, Viagem } from './tipos'
+import type { Categoria, CategoriaCfg, Despesa, Estimativa, Perfil, Projeto, Status, Trecho, Viagem } from './tipos'
 
 /** RN01 – dias de antecedência da primeira viagem aérea (null se não há trecho aéreo). */
 export function antecedenciaAerea(trechos: Trecho[], hoje: string): number | null {
@@ -146,3 +146,40 @@ export function resumoAcerto(v: Pick<Viagem, 'adiantamentoLiberado' | 'despesas'
     saldo: calcularSaldo(v.adiantamentoLiberado, aprovado),
   }
 }
+
+const r2 = (n: number) => Math.round(n * 100) / 100
+/** Critério 8 – custo real de uma viagem: reservas emitidas + despesas (aceito se conferida, valor se ainda não). Pessoais não entram. */
+export function custoViagem(v: Pick<Viagem, 'reservas' | 'despesas'>): number {
+  const reservas = v.reservas.filter((r) => r.emitida).reduce((s, r) => s + r.valor, 0)
+  const despesas = v.despesas.filter((d) => !ehPessoal(d))
+    .reduce((s, d) => s + (d.situacao === 'aceita' || d.situacao === 'glosada' ? d.aceito : d.valor), 0)
+  return r2(reservas + despesas)
+}
+
+export interface CustoProjeto { id: string; codigo: string; nome: string; cliente: string; viagens: number; estimado: number; realizado: number }
+/** Critério 8 – custo total por projeto, ignorando viagens canceladas. */
+export function custoPorProjeto(viagens: Viagem[], projetos: Projeto[]): CustoProjeto[] {
+  return projetos.map((p) => {
+    const vs = viagens.filter((v) => v.projetoId === p.id && v.status !== 'cancelada')
+    return {
+      id: p.id, codigo: p.codigo, nome: p.nome, cliente: p.cliente, viagens: vs.length,
+      estimado: r2(vs.reduce((s, v) => s + v.estimativa.total, 0)), realizado: r2(vs.reduce((s, v) => s + custoViagem(v), 0)),
+    }
+  })
+}
+
+export interface CustoCliente { cliente: string; projetos: number; viagens: number; estimado: number; realizado: number }
+/** Desafio opcional – custos reembolsáveis agrupados por cliente. */
+export function custoPorCliente(viagens: Viagem[], projetos: Projeto[]): CustoCliente[] {
+  const m = new Map<string, CustoCliente>()
+  for (const p of custoPorProjeto(viagens, projetos)) {
+    const c = m.get(p.cliente) ?? { cliente: p.cliente, projetos: 0, viagens: 0, estimado: 0, realizado: 0 }
+    m.set(p.cliente, { ...c, projetos: c.projetos + 1, viagens: c.viagens + p.viagens, estimado: r2(c.estimado + p.estimado), realizado: r2(c.realizado + p.realizado) })
+  }
+  return [...m.values()].sort((a, b) => b.realizado - a.realizado)
+}
+const dec = (n: number) => n.toFixed(2).replace('.', ',')
+const celula = (s: string) => (/[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
+/** CSV no padrão do Excel brasileiro (separador ";" e vírgula decimal). */
+export const csvCustosPorCliente = (linhas: CustoCliente[]) =>
+  ['Cliente;Projetos;Viagens;Estimado;Realizado', ...linhas.map((l) => [celula(l.cliente), l.projetos, l.viagens, dec(l.estimado), dec(l.realizado)].join(';'))].join('\n')
