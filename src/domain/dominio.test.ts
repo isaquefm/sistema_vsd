@@ -4,7 +4,7 @@ import {
   exigeJustificativaUrgencia, excessoReserva, rotuloSituacao, foraDoPeriodo, noitesDaViagem, prazoAprovacao, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
 import { agoraDemo } from './formato'
-import { podeAcessar } from './permissoes'
+import { podeAcessar, veViagem } from './permissoes'
 import { ETAPAS, etapaDaViagem, ORDEM, podeCancelar, podeTransitar, resultadoConferencia, STATUS_INFO, TRANSICOES, TRANSPORTE } from './status'
 import { CATEGORIAS, PROJETOS, VIAGENS_SEED } from './seed'
 import type { CategoriaCfg, Despesa, Trecho, Viagem } from './tipos'
@@ -269,4 +269,28 @@ describe('fase 3 – linha do tempo principal', () => {
     expect(ETAPAS).toHaveLength(6)
   })
   it('transporte em texto', () => expect(TRANSPORTE.aereo).toBe('Aéreo'))
+})
+
+describe('fase 4 – segurança', () => {
+  const us = [
+    { id: 'g1', perfil: 'GES' }, { id: 'g2', perfil: 'GES' }, { id: 'f1', perfil: 'FIN' },
+    { id: 'a', perfil: 'VIA', gestorId: 'g1' }, { id: 'b', perfil: 'VIA', gestorId: 'g2' }, { id: 'c', perfil: 'VIA' },
+  ] as { id: string; perfil: 'GES' | 'FIN' | 'VIA'; gestorId?: string }[]
+  const de = (viajanteId: string) => ({ viajanteId })
+  it('gestor vê só a própria equipe (e as próprias viagens)', () => {
+    expect(veViagem(us[0], de('a'), us)).toBe(true)
+    expect(veViagem(us[0], de('b'), us)).toBe(false)
+    expect(veViagem(us[0], de('g1'), us)).toBe(true)
+  })
+  it('viajante sem gestor direto fica visível a todos os gestores, para não travar a aprovação', () => {
+    expect(veViagem(us[1], de('c'), us)).toBe(true)
+  })
+  it('viajante vê só as suas; financeiro vê todas', () => {
+    expect(veViagem(us[3], de('b'), us)).toBe(false)
+    expect(veViagem(us[2], de('b'), us)).toBe(true)
+  })
+  it('"Regras em aberto" só para o administrador', () => {
+    expect(podeAcessar('ADM', '/lacunas')).toBe(true)
+    expect(podeAcessar('VIA', '/lacunas')).toBe(false)
+  })
 })

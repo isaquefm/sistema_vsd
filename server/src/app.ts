@@ -5,7 +5,7 @@ import cors from 'cors'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer'
 import * as F from '@dominio/fluxo'
-import { podeVerPainel } from '@dominio/permissoes'
+import { podeVerPainel, veViagem } from '@dominio/permissoes'
 import { agoraDemo } from '@dominio/formato'
 import { csvCustosPorCliente, custoPorCliente, type AcaoConferencia } from '@dominio/regras'
 import type { CategoriaCfg, Perfil, Projeto, Reserva, Setor, Usuario, Viagem } from '@dominio/tipos'
@@ -67,7 +67,13 @@ export function criarApp(db: DB, op: Opcoes = {}) {
   })
 
   // ------------------------------------------------------------ leitura
-  const visiveis = (u: Usuario) => (u.perfil === 'VIA' ? repo.lerViagens(db, { viajanteId: u.id }) : repo.lerViagens(db))
+  /** Viagens que o usuário vê: viajante, as dele; gestor, as da equipe (veViagem); demais, todas. */
+  const podeVer = (u: Usuario, v: Pick<Viagem, 'viajanteId'>) => veViagem(u, v, repo.lerUsuarios(db))
+  const visiveis = (u: Usuario) => {
+    if (u.perfil === 'VIA') return repo.lerViagens(db, { viajanteId: u.id })
+    const usuarios = repo.lerUsuarios(db)
+    return repo.lerViagens(db).filter((v) => veViagem(u, v, usuarios))
+  }
   const paraQuem = (u: Usuario) => [u.id, u.perfil]
   /** Carga inicial do front: tudo o que as telas do perfil precisam. */
   app.get('/api/estado', (req, res) => {
@@ -86,7 +92,7 @@ export function criarApp(db: DB, op: Opcoes = {}) {
   app.get('/api/viagens', (req, res) => res.json(visiveis(req.usuario!)))
   app.get('/api/viagens/:id', (req, res) => {
     const v = repo.lerViagem(db, String(req.params.id))
-    if (!v || (req.usuario!.perfil === 'VIA' && v.viajanteId !== req.usuario!.id)) return res.status(404).json({ erro: 'Viagem não encontrada.' })
+    if (!v || !podeVer(req.usuario!, v)) return res.status(404).json({ erro: 'Viagem não encontrada.' })
     res.json(v)
   })
   app.get('/api/notificacoes', (req, res) => res.json(repo.lerNotificacoes(db, paraQuem(req.usuario!))))
@@ -95,13 +101,13 @@ export function criarApp(db: DB, op: Opcoes = {}) {
   app.get('/api/relatorios/custos-por-cliente.csv', (req, res) => {
     if (!podeVerPainel(req.usuario!.perfil)) return res.status(403).json({ erro: 'Ação não permitida para o seu perfil.' })
     res.type('text/csv; charset=utf-8').attachment(`custos-por-cliente-${repo.hoje(db)}.csv`)
-      .send('﻿' + csvCustosPorCliente(custoPorCliente(repo.lerViagens(db), repo.lerProjetos(db))))
+      .send('﻿' + csvCustosPorCliente(custoPorCliente(visiveis(req.usuario!), repo.lerProjetos(db))))
   })
   app.get('/api/comprovantes/:arquivo', (req, res) => {
     const arquivo = path.basename(String(req.params.arquivo))
     const dono = db.prepare('SELECT v.viajante_id AS dono FROM despesas d JOIN viagens v ON v.id = d.viagem_id WHERE d.comprovante = ?').get(arquivo) as { dono: string } | undefined
     const u = req.usuario!
-    if (!dono || (u.perfil === 'VIA' && dono.dono !== u.id) || !['VIA', 'FIN', 'DFI', 'GES', 'ADM'].includes(u.perfil)) return res.status(404).json({ erro: 'Comprovante não encontrado.' })
+    if (!dono || !podeVer(u, { viajanteId: dono.dono }) || !['VIA', 'FIN', 'DFI', 'GES', 'ADM'].includes(u.perfil)) return res.status(404).json({ erro: 'Comprovante não encontrado.' })
     res.sendFile(path.join(pastaUploads, arquivo))
   })
 
@@ -163,7 +169,7 @@ export function criarApp(db: DB, op: Opcoes = {}) {
   })
   const operar = (fn: (v: Viagem, c: F.Ctx, req: Request) => F.Resultado) => (req: Request, res: Response) => {
     const v = repo.lerViagem(db, String(req.params.id))
-    if (!v) return res.status(404).json({ erro: 'Viagem não encontrada.' })
+    if (!v || !podeVer(req.usuario!, v)) return res.status(404).json({ erro: 'Viagem não encontrada.' })
     res.json(persistir(req, fn(v, ctx(req), req)))
   }
   const nomeDe = (id: string) => repo.lerUsuario(db, id)?.nome ?? ''

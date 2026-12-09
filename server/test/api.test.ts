@@ -126,7 +126,7 @@ describe('Prestação de contas, conferência e acerto', () => {
     const v = (await como('marcos').get('/api/viagens/v119')).body
     expect(v.status).toBe('aguardando_acerto')
     expect(v.adiantamentoLiberado - v.despesas.reduce((s: number, d: { aceito: number }) => s + d.aceito, 0)).toBe(150)
-    expect((await como('joao').post('/api/viagens/v119/acerto')).status).toBe(403)
+    expect((await como('joao').post('/api/viagens/v119/acerto')).status).toBe(404) // viajante nem enxerga viagem de outro
     const r = await como('marcos').post('/api/viagens/v119/acerto')
     expect(r.body.status).toBe('encerrada')
     const aud = await como('admin').get('/api/auditoria')
@@ -170,5 +170,26 @@ describe('fase 2 – reserva acima da estimativa e banco antigo', () => {
     expect(cols('reservas')).toContain('justificativa')
     expect(cols('politica')).toContain('tolerancia_reserva')
     novo.close()
+  })
+})
+
+describe('fase 4 – gestor restrito à própria equipe', () => {
+  beforeEach(async () => {
+    db = abrirBanco(':memory:')
+    app = criarApp(db, { pastaUploads: fs.mkdtempSync(path.join(os.tmpdir(), 'svd-')) })
+    for (const q of ['carlos', 'admin', 'marcos'] as Quem[]) await entrar(q)
+    // João passa a ter outro gestor direto (u_helena só para o teste)
+    const joao = (await como('admin').get('/api/usuarios')).body.find((u: { id: string }) => u.id === 'u_joao')
+    expect((await como('admin').put('/api/usuarios/u_joao', { ...joao, gestorId: 'u_helena' })).status).toBe(200)
+  })
+  it('não vê nem decide viagem de quem não é da equipe', async () => {
+    const estado = (await como('carlos').get('/api/estado')).body
+    expect(estado.viagens.some((v: { viajanteId: string }) => v.viajanteId === 'u_joao')).toBe(false)
+    expect(estado.viagens.some((v: { viajanteId: string }) => v.viajanteId === 'u_lucas')).toBe(true)
+    expect((await como('carlos').get('/api/viagens/v110')).status).toBe(404)
+    expect((await como('carlos').post('/api/viagens/v110/decisao', { aprovar: true })).status).toBe(404)
+  })
+  it('o financeiro continua vendo todas', async () => {
+    expect((await como('marcos').get('/api/viagens/v110')).status).toBe(200)
   })
 })

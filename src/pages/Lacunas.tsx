@@ -4,7 +4,9 @@ import { Card, PageHeader, Tag } from '../components/ui'
 const REGRAS = [
   ['Cancelamento depois da emissão das reservas', 'O documento não diz quem pode cancelar nem como tratar custos. O sistema só cancela antes da emissão; depois mostra "Regra em aberto".'],
   ['Diretor financeiro como viajante', 'A RN03 não cobre este caso. O sistema exibe aviso "Regra em aberto" e bloqueia a solicitação/aprovação.'],
-  ['Matriz de permissões (C/V/E/A/I/*)', 'Ilegível na cópia disponível; as duas leituras se contradisseram. Permissões em src/domain/permissoes.ts, com // CONFIRMAR NA MATRIZ: quem registra reservas, quem vê/cria prestação (FIN) e quem cancela e quando. Na API, o viajante vê só as próprias viagens e os demais perfis veem todas (o gestor não está restrito à própria equipe).'],
+  ['Matriz de permissões (C/V/E/A/I/*)', 'Ilegível na cópia disponível; as duas leituras se contradisseram. Permissões em src/domain/permissoes.ts, com // CONFIRMAR NA MATRIZ: quem registra reservas, quem vê/cria prestação (FIN) e quem cancela e quando. Na API, o viajante vê só as próprias viagens e o gestor só as da equipe (quem tem ele como gestor direto; viajante sem gestor fica visível a todos os gestores). Os demais perfis veem todas.'],
+  ['Reserva acima da estimativa', 'O sistema pede justificativa quando a reserva passa da estimativa além de 10% (configurável) e avisa o gestor. Confirmar se o cliente quer, em vez disso, uma nova aprovação.'],
+  ['Folga das datas de despesa', 'Despesas são aceitas de 1 dia antes da ida até 1 dia depois da volta (configurável), marcadas como fora do período. Confirmar o tamanho da folga com o cliente.'],
   ['RN06, RN07, RN08 e RN11', 'Texto original indisponível. Deixadas como TODO em src/domain/regras.ts, sem comportamento inventado.'],
   ['Nomes das telas T02 a T04', 'Deduzidos; centralizados em NOMES_TELAS (src/domain/permissoes.ts).'],
   ['Limite diário de hospedagem', 'A glosa automática soma os lançamentos do mesmo dia e categoria. Uma conta de hotel de várias noites lançada numa só data é glosada pelo limite de 1 diária. Confirmar se o viajante deve lançar por noite ou se o limite deve multiplicar pelas noites.'],

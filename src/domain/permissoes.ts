@@ -22,7 +22,8 @@ export const ROTAS: Record<ItemMenu, string> = {
 
 /** Rotas liberadas por perfil: os itens do menu, mais as telas de quem também viaja. */
 export function podeAcessar(p: Perfil, rota: string): boolean {
-  if (rota === '/' || rota === '/lacunas' || rota === '/perfil') return true
+  if (rota === '/' || rota === '/perfil') return true
+  if (rota === '/lacunas') return p === 'ADM' // pontos em aberto com o cliente: só o administrador
   if (rota === '/viagens/nova') return p === 'VIA' || p === 'GES' || p === 'DFI'
   if (rota === '/despesas' && (p === 'VIA' || p === 'GES' || p === 'DFI')) return true
   if (rota.startsWith('/viagens')) return true
@@ -38,4 +39,17 @@ export const NOMES_TELAS = {
   T02: 'Usuários e perfis',
   T03: 'Setores e projetos',
   T04: 'Categorias de despesa e políticas',
+}
+
+/**
+ * Quem vê (e portanto pode agir sobre) a viagem: o viajante, só as dele; o gestor, as próprias e as da
+ * equipe (viajantes com ele como gestor direto). Viajante sem gestor direto fica visível a todos os gestores,
+ * para a aprovação não travar. Os demais perfis veem todas.
+ */
+export function veViagem(u: { id: string; perfil: Perfil }, v: { viajanteId: string }, usuarios: { id: string; gestorId?: string }[]): boolean {
+  if (v.viajanteId === u.id) return true
+  if (u.perfil === 'VIA') return false
+  if (u.perfil !== 'GES') return true
+  const gestor = usuarios.find((x) => x.id === v.viajanteId)?.gestorId
+  return !gestor || gestor === u.id
 }

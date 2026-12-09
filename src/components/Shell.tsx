@@ -54,9 +54,9 @@ export function Shell(): ReactNode {
           </NavLink>
         )
       })}
-      <NavLink to="/lacunas" onClick={() => setAberto(false)} className={({ isActive }) => cn('mt-4 flex h-11 items-center gap-3 rounded-lg px-3 text-sm text-[#9FB6C9] hover:bg-navy-800', isActive && 'bg-navy-800 text-white')}>
+      {u.perfil === 'ADM' && <NavLink to="/lacunas" onClick={() => setAberto(false)} className={({ isActive }) => cn('mt-4 flex h-11 items-center gap-3 rounded-lg px-3 text-sm text-[#9FB6C9] hover:bg-navy-800', isActive && 'bg-navy-800 text-white')}>
         <ShieldIcon /> {!recolhido && 'Regras em aberto'}
-      </NavLink>
+      </NavLink>}
     </nav>
   )
 
