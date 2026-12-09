@@ -4,7 +4,7 @@ import path from 'node:path'
 import request from 'supertest'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { abrirBanco, criarApp } from '../src/app'
-import { SENHA_DEMO } from '../scripts/gerar-seed'
+import { SENHA_DEMO } from '../scripts/senha-demo'
 import { solicitarRedefinicao } from '../src/auth'
 
 let app: ReturnType<typeof criarApp>

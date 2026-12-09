@@ -10,8 +10,7 @@ import { POLITICA } from '@dominio/politica'
 import { CATEGORIAS, HOJE_DEMO, NOTIFICACOES_SEED, PROJETOS, SETORES, USUARIOS, VIAGENS_SEED } from '@dominio/seed'
 import { RAIZ, v, type DB } from '../src/db'
 import { salvarViagem } from '../src/repo'
-
-export const SENHA_DEMO = 'Svd@2026'
+import { SENHA_DEMO } from './senha-demo'
 
 const q = (x: unknown) => {
   const y = v(x)
