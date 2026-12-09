@@ -3,12 +3,18 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { brl } from '../domain/formato'
 import { calcularKm, diasUteisApos, despesasSemComprovante, exigeComprovante, podeEnviarPrestacao } from '../domain/regras'
 import type { Categoria } from '../domain/tipos'
+import { AnexarComprovante } from '../components/Comprovante'
 import { useStore, useUsuario } from '../store'
 import { Alerta, Button, Card, DeadlineProgress, EmptyState, ExpenseTable, Field, FinancialSummary, inputCls, PageHeader, StatusBadge, Tag, TripHeader } from '../components/ui'
 
 const CATS: Categoria[] = ['Passagem aérea', 'Hospedagem', 'Alimentação', 'Transporte local', 'Outros', 'Despesa pessoal']
 
 export default function Despesas() {
+  const [p] = useSearchParams()
+  return <Prestacao key={p.get('v') ?? ''} /> // trocar de viagem limpa o formulário
+}
+
+function Prestacao() {
   const u = useUsuario()!
   const { viagens, hoje, politica, categorias, lancarDespesa, removerDespesa, anexarComprovante, enviarPrestacao } = useStore()
   const [params, setParams] = useSearchParams()
@@ -29,14 +35,17 @@ export default function Despesas() {
   const limiteCat = categorias.find((c) => c.nome === cat)?.limiteDiario
   const kmExigeComp = exigeComprovante('Quilometragem', categorias)
 
+  const dataInvalida = !data || data > hoje
   const lancar = async () => {
+    if (dataInvalida) return setErro('Informe a data da despesa (não pode ser futura).')
     const v = Number(valor)
     if (!v || v <= 0) return setErro('Informe um valor maior que zero.')
     if (!desc.trim()) return setErro('Descreva a despesa.')
     if (!arq && exigeComprovante(cat, categorias)) return setErro(`Anexe o comprovante (obrigatório para ${cat}).`)
-    if (await lancarDespesa(sel.id, { categoria: cat, data, valor: v, descricao: desc }, arq ?? undefined)) { setValor(''); setDesc(''); setArq(null); setErro('') }
+    if (await lancarDespesa(sel.id, { categoria: cat, data, valor: v, descricao: desc.trim() }, arq ?? undefined)) { setValor(''); setDesc(''); setArq(null); setErro('') }
   }
   const lancarKm = async () => {
+    if (dataInvalida) return setErro('Informe a data da despesa (não pode ser futura).')
     const k = Number(km)
     if (!k || k <= 0) return setErro('Informe os quilômetros.')
     if (!arq && kmExigeComp) return setErro('Anexe o comprovante (obrigatório para Quilometragem).')
@@ -58,15 +67,15 @@ export default function Despesas() {
                 <Card titulo="Lançar despesa">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Field label="Categoria"><select className={inputCls} value={cat} onChange={(e) => setCat(e.target.value as Categoria)}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>
-                    <Field label="Data"><input type="date" className={inputCls} value={data} onChange={(e) => setData(e.target.value)} /></Field>
+                    <Field label="Data"><input type="date" max={hoje} className={inputCls} value={data} onChange={(e) => setData(e.target.value)} /></Field>
                     <Field label="Valor (R$)"><input type="number" min={0} step="0.01" className={inputCls + ' num'} value={valor} onChange={(e) => setValor(e.target.value)} /></Field>
                     <Field label="Descrição"><input className={inputCls} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
                   </div>
                   {limiteCat !== undefined && <p className="num mt-2 text-xs text-muted">Limite diário de {cat}: {brl(limiteCat)}. O que passar disso no mesmo dia é glosado automaticamente.</p>}
                   <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <label className="cursor-pointer rounded-lg border border-[#C9D3DD] px-3 py-2 text-sm font-semibold hover:bg-ice-100">{arq ? `✓ ${arq.name}` : exigeComprovante(cat, categorias) ? 'Anexar comprovante (obrigatório)' : 'Anexar comprovante (opcional)'}
-                      <input type="file" className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => setArq(e.target.files?.[0] ?? null)} /></label>
-                    {arq && <button className="text-xs text-[#A33B3B] underline" onClick={() => setArq(null)}>Remover</button>}
+                    <AnexarComprovante onArquivo={setArq} />
+                    {arq ? <span className="text-sm">✓ {arq.name} <button className="ml-1 text-xs text-[#A33B3B] underline" onClick={() => setArq(null)}>Remover</button></span>
+                      : <span className="text-xs text-muted">Comprovante {exigeComprovante(cat, categorias) ? 'obrigatório' : 'opcional'}</span>}
                     <Button onClick={() => void lancar()}>Lançar despesa</Button>
                   </div>
                   {erro && <p className="mt-2 text-sm font-medium text-[#A33B3B]" role="alert">{erro}</p>}

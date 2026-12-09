@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  aplicarGlosasAutomaticas, filtrarHistorico, podeDevolverParaAjuste, csvCustosPorCliente, custoPorCliente, custoPorProjeto, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
+  aplicarGlosasAutomaticas, erroDatas, filtrarHistorico, podeDevolverParaAjuste, csvCustosPorCliente, custoPorCliente, custoPorProjeto, aplicarLimiteDiario, resumoAcerto, bloqueadoPorPrestacao, decidirDespesa, despesasSemComprovante, exigeComprovante, calcularEstimativa, calcularKm, calcularSaldo, diasUteisApos, exigeDiretoria,
   exigeJustificativaUrgencia, limiteAdiantamento, podeEnviarPrestacao, quemAprova, statusInicial,
 } from './regras'
+import { podeAcessar } from './permissoes'
 import { ORDEM, podeCancelar, podeTransitar, resultadoConferencia, STATUS_INFO, TRANSICOES } from './status'
 import { CATEGORIAS, PROJETOS, VIAGENS_SEED } from './seed'
 import type { CategoriaCfg, Despesa, Trecho, Viagem } from './tipos'
@@ -190,5 +191,21 @@ describe('Histórico da viagem – filtro', () => {
   it('filtra por perfil e devolve tudo sem filtro', () => {
     expect(filtrarHistorico(h, { perfil: 'Gestor' }).map((e) => e.decisao)).toEqual(['Devolvida para ajuste'])
     expect(filtrarHistorico(h, {})).toHaveLength(3)
+  })
+})
+
+describe('Datas e acesso por perfil', () => {
+  it('recusa trecho no passado ou fora de ordem', () => {
+    expect(erroDatas([trecho('2026-12-09')], '2026-12-10')).toMatch(/passado/)
+    expect(erroDatas([trecho('2026-12-20'), trecho('2026-12-18')], '2026-12-10')).toMatch(/ordem/)
+    expect(erroDatas([trecho('2026-12-18'), trecho('2026-12-18')], '2026-12-10')).toBeNull()
+  })
+  it('bloqueia telas fora do perfil', () => {
+    expect(podeAcessar('VIA', '/admin')).toBe(false)
+    expect(podeAcessar('VIA', '/conferencia')).toBe(false)
+    expect(podeAcessar('FIN', '/viagens/nova')).toBe(false)
+    expect(podeAcessar('GES', '/despesas')).toBe(true)
+    expect(podeAcessar('ADM', '/admin')).toBe(true)
+    expect(podeAcessar('AGV', '/perfil')).toBe(true) // todo usuário tem a tela de perfil
   })
 })

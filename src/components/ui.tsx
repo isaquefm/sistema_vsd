@@ -1,4 +1,5 @@
-import { abrirComprovante } from '../api'
+import { abrirComprovante, carregarComprovante } from '../api'
+import { AnexarComprovante } from './Comprovante'
 import {
   AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, Clock, FileText, Plane, Trash2, X, XCircle,
 } from 'lucide-react'
@@ -259,7 +260,22 @@ export function FinancialSummary({ v }: { v: Viagem }) {
 /** Os arquivos são gravados como "<8 hex>-nome.ext"; mostra só o nome original. */
 export const nomeArquivo = (f: string) => f.replace(/^[0-9a-f]{8}-/, '')
 
+/** Mostra o comprovante vindo da API: foto em pré-visualização; PDF com link para abrir. */
 export function ReceiptViewer({ nome }: { nome?: string }) {
+  const [arq, setArq] = useState<{ nome: string; url: string; imagem: boolean } | null>(null)
+  useEffect(() => {
+    if (!nome) return
+    let url = ''
+    let ativo = true
+    carregarComprovante(nome).then((b) => {
+      if (!ativo) return
+      url = URL.createObjectURL(b)
+      setArq({ nome, url, imagem: b.type.startsWith('image/') })
+    }).catch(() => {})
+    return () => { ativo = false; if (url) URL.revokeObjectURL(url) }
+  }, [nome])
+  const atual = arq && arq.nome === nome ? arq : null
+  if (atual?.imagem) return <a href={atual.url} target="_blank" rel="noreferrer"><img src={atual.url} alt={`Comprovante ${nomeArquivo(nome!)}`} className="max-h-80 w-full rounded-lg border border-linha bg-canvas object-contain" /></a>
   if (!nome) return <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-[#C9D3DD] bg-canvas text-sm text-muted">Sem comprovante anexado</div>
   return (
     <div className="flex h-40 flex-col items-center justify-center gap-2 rounded-lg border border-linha bg-canvas">
@@ -289,10 +305,7 @@ export function ExpenseTable({ despesas, isento = (d) => d.categoria === 'Quilom
               <td data-l="Valor" className="num px-3 text-right">{brl(d.valor)}</td>
               <td data-l="Comprovante" className="px-3">
                 {d.comprovante ? <button type="button" title="Abrir comprovante" onClick={() => void abrirComprovante(d.comprovante!)}><Tag tom="ok">✓ {nomeArquivo(d.comprovante)}</Tag></button> : isento(d) ? <Tag tom="cancelado">{d.categoria === 'Quilometragem' ? 'Calculado' : 'Dispensado'}</Tag> : onAnexar ? (
-                  <label className="cursor-pointer rounded-lg border border-[#E2B4B4] px-2 py-1 text-xs font-semibold text-[#A33B3B] hover:bg-[#F8E5E5]">
-                    Anexar comprovante
-                    <input type="file" className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => e.target.files?.[0] && onAnexar(d.id, e.target.files[0])} />
-                  </label>
+                  <AnexarComprovante onArquivo={(f) => onAnexar(d.id, f)} />
                 ) : <Tag tom="reprovado">Pendente</Tag>}
               </td>
               <td data-l="" className="px-3 text-right">{onRemover && d.situacao !== 'aceita' && <button aria-label="Remover lançamento" onClick={() => onRemover(d.id)} className="rounded-lg p-2 text-[#A33B3B] hover:bg-[#F8E5E5]"><Trash2 size={16} /></button>}</td>

@@ -21,18 +21,19 @@ export default function Conferencia() {
   const naoConferidas = sel.despesas.filter((x) => x.situacao === 'lancada').length
   const saldo = calcularSaldo(sel.adiantamentoLiberado, totalAceito(sel))
 
+  const limpar = () => { setGlosa(''); setJust(''); setErro('') }
   const agir = async (acao: 'aceitar' | 'glosar' | 'devolver') => {
     if (!d) return
     const g = Number(glosa)
     if (acao === 'glosar' && (!g || g <= 0 || g > d.valor - (d.glosaAutomatica ?? 0))) return setErro('Informe uma glosa entre R$ 0,01 e o valor ainda não glosado da despesa.')
     if ((acao === 'glosar' || acao === 'devolver') && just.trim().length < 5) return setErro('A justificativa é obrigatória.')
-    if (await conferir(sel.id, d.id, acao, g, just)) { setGlosa(''); setJust(''); setErro('') }
+    if (await conferir(sel.id, d.id, acao, g, just)) { setDsel(d.id); limpar() }
   }
 
   return (
     <>
       <PageHeader titulo="Conferência e acerto" sub="Confira despesa a despesa e conclua o acerto." />
-      <div className="mb-4 flex flex-wrap gap-2">{lista.map((v) => <button key={v.id} onClick={() => { setParams({ v: v.id }); setDsel(null) }} className={`num rounded-full border px-3 py-1.5 text-xs font-semibold ${v.id === sel.id ? 'border-teal-500 bg-teal-500 text-white' : 'border-[#C9D3DD] bg-white'}`}>{v.numero}</button>)}</div>
+      <div className="mb-4 flex flex-wrap gap-2">{lista.map((v) => <button key={v.id} onClick={() => { setParams({ v: v.id }); setDsel(null); limpar() }} className={`num rounded-full border px-3 py-1.5 text-xs font-semibold ${v.id === sel.id ? 'border-teal-500 bg-teal-500 text-white' : 'border-[#C9D3DD] bg-white'}`}>{v.numero}</button>)}</div>
       <div className="space-y-4">
         <TripHeader v={sel} viajante={nome} />
         {sel.status === 'prestacao_enviada' && <Card><p className="mb-3 text-sm">Prestação recebida. Inicie a conferência para analisar as despesas.</p><Button onClick={() => iniciarConferencia(sel.id)}>Iniciar conferência</Button></Card>}
@@ -41,7 +42,7 @@ export default function Conferencia() {
           <Card className="p-0">
             <ul className="divide-y divide-linha" aria-label="Despesas">
               {sel.despesas.map((x) => (
-                <li key={x.id}><button onClick={() => setDsel(x.id)} aria-current={d?.id === x.id} className={`w-full px-4 py-3 text-left hover:bg-ice-100 ${d?.id === x.id ? 'bg-ice-100' : ''}`}>
+                <li key={x.id}><button onClick={() => { setDsel(x.id); limpar() }} aria-current={d?.id === x.id} className={`w-full px-4 py-3 text-left hover:bg-ice-100 ${d?.id === x.id ? 'bg-ice-100' : ''}`}>
                   <p className="text-sm font-semibold">{x.categoria}</p><p className="num flex justify-between text-xs text-muted"><span>{brl(x.valor)}</span><span>{x.situacao === 'lancada' ? 'a conferir' : x.situacao}</span></p></button></li>
               ))}
             </ul>
@@ -68,7 +69,7 @@ export default function Conferencia() {
             </div>}
           </Card>
         </div>
-        <div className="sticky bottom-0 z-10 grid gap-3 border-t border-linha bg-canvas pt-3 md:grid-cols-[1fr_auto] md:items-center">
+        <div className="grid gap-3 border-t border-linha pt-3 md:grid-cols-[1fr_auto] md:items-center">
           <FinancialSummary v={sel} />
           {conferindo && <div className="flex flex-col gap-1"><Button disabled={naoConferidas > 0} onClick={() => concluirConferencia(sel.id)}>Concluir conferência</Button>{naoConferidas > 0 && <span className="text-xs text-muted">{naoConferidas} despesa(s) ainda sem decisão.</span>}<StatusBadge status={sel.status} /></div>}
         </div>

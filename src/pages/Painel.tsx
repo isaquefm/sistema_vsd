@@ -10,7 +10,7 @@ import { Link } from 'react-router-dom'
 const CORES = ['#24A6A0', '#1D3C59', '#D9A441', '#3478C5', '#8FA3B5', '#C94C4C']
 
 export default function Painel() {
-  const { viagens, projetos, usuarios, hoje } = useStore()
+  const { viagens, projetos, usuarios, setores, hoje } = useStore()
   const [proj, setProj] = useState('')
   const [setor, setSetor] = useState('')
   const [foco, setFoco] = useState<string | null>(null)
@@ -38,7 +38,7 @@ export default function Painel() {
       <PageHeader titulo="Painel de custos" sub="Estimado × realizado por projeto." />
       <div className="mb-4 flex flex-wrap gap-3">
         <select aria-label="Projeto" className={inputCls + ' max-w-56'} value={proj} onChange={(e) => setProj(e.target.value)}><option value="">Todos os projetos</option>{projetos.map((p) => <option key={p.id} value={p.id}>{p.codigo} {p.nome}</option>)}</select>
-        <select aria-label="Setor" className={inputCls + ' max-w-56'} value={setor} onChange={(e) => setSetor(e.target.value)}><option value="">Todos os setores</option>{['Projetos', 'Comercial', 'Logística', 'Financeiro', 'Diretoria'].map((s) => <option key={s}>{s}</option>)}</select>
+        <select aria-label="Setor" className={inputCls + ' max-w-56'} value={setor} onChange={(e) => setSetor(e.target.value)}><option value="">Todos os setores</option>{setores.map((s) => <option key={s.id}>{s.nome}</option>)}</select>
       </div>
       {dados.length === 0 ? <EmptyState titulo="Sem dados" texto="Ajuste os filtros." /> : (
         <div className="space-y-6">

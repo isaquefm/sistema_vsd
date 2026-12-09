@@ -3,9 +3,9 @@ import {
   Settings, Ticket, Wallet, X,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { dataBR } from '../domain/formato'
-import { MENU, ROTAS, ROTULOS, type ItemMenu } from '../domain/permissoes'
+import { MENU, podeAcessar, ROTAS, ROTULOS, type ItemMenu } from '../domain/permissoes'
 import { PERFIS } from '../domain/tipos'
 import { useStore, useUsuario } from '../store'
 import { Button, cn } from './ui'
@@ -104,7 +104,7 @@ export function Shell(): ReactNode {
               <span>{erro}</span><button aria-label="Fechar aviso" onClick={limparErro}><X size={16} /></button>
             </div>
           )}
-          <Outlet />
+          {podeAcessar(u.perfil, loc.pathname) ? <Outlet key={u.id} /> : <Navigate to="/" replace />}
           <footer className="mt-10 flex flex-wrap items-center gap-3 border-t border-linha pt-4 text-xs text-muted">
             SVD · dados no servidor (API + SQLite). Para voltar aos dados de demonstração: <code>npm run db:reset</code>.
           </footer>

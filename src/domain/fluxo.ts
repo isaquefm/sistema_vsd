@@ -6,7 +6,7 @@
 import { podeCancelarViagem, podeSolicitar } from './permissoes'
 import type { Politica } from './politica'
 import {
-  aplicarGlosasAutomaticas, bloqueadoPorPrestacao, calcularEstimativa, calcularSaldo, decidirDespesa, exigeComprovante,
+  aplicarGlosasAutomaticas, bloqueadoPorPrestacao, erroDatas, calcularEstimativa, calcularSaldo, decidirDespesa, exigeComprovante,
   exigeJustificativaUrgencia, limiteAdiantamento, podeDevolverParaAjuste, podeEnviarPrestacao, proximoStatusAposGestor,
   statusInicial, totalAceito, type AcaoConferencia,
 } from './regras'
@@ -49,6 +49,8 @@ function validarSolicitacao(n: NovaViagem, c: Ctx) {
   exigir(!!n.projetoId, 'Selecione o projeto.')
   exigir(n.motivo.trim().length >= 5, 'Descreva o motivo (mín. 5 caracteres).')
   exigir(n.trechos.length > 0 && n.trechos.every((t) => t.origem && t.destino && t.data), 'Preencha origem, destino e data de todos os trechos.')
+  const datas = erroDatas(n.trechos, c.hoje)
+  exigir(!datas, datas ?? '')
   exigir(!exigeJustificativaUrgencia(n.trechos, c.hoje, c.politica) || (n.justificativaUrgencia ?? '').trim().length >= 5,
     `RN01: aéreo com menos de ${c.politica.antecedenciaAereo} dias de antecedência exige justificativa de urgência.`)
 }

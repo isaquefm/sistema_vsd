@@ -28,7 +28,8 @@ export async function api<T = unknown>(metodo: string, caminho: string, corpo?: 
 }
 
 /** Abre um comprovante (rota autenticada) numa nova aba. */
+export const carregarComprovante = (arquivo: string) => api<Blob>('GET', `/comprovantes/${encodeURIComponent(arquivo)}`)
 export async function abrirComprovante(arquivo: string) {
-  const blob = await api<Blob>('GET', `/comprovantes/${encodeURIComponent(arquivo)}`)
+  const blob = await carregarComprovante(arquivo)
   window.open(URL.createObjectURL(blob), '_blank', 'noopener')
 }

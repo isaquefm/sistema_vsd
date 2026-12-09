@@ -8,7 +8,7 @@ import { Alerta, Button, Card, EmptyState, inputCls, PageHeader, StatusBadge, Ta
 
 export default function Reservas() {
   const u = useUsuario()!
-  const { viagens, usuarios, salvarReserva, emitirReservas, liberarAdiantamento } = useStore()
+  const { viagens, usuarios, politica, salvarReserva, emitirReservas, liberarAdiantamento } = useStore()
   const [params, setParams] = useSearchParams()
   const lista = viagens.filter((v) => ['aprovada', 'reservas_emitidas'].includes(v.status))
   const sel = lista.find((v) => v.id === params.get('v')) ?? lista[0]
@@ -18,7 +18,7 @@ export default function Reservas() {
   const fin = u.perfil === 'FIN'
   const editavel = agv && sel.status === 'aprovada'
   const todasEmitidas = sel.reservas.length > 0 && sel.reservas.every((r) => r.emitida)
-  const limite = limiteAdiantamento(sel.estimativa)
+  const limite = limiteAdiantamento(sel.estimativa, politica)
   return (
     <>
       <PageHeader titulo="Reservas e adiantamento" sub={agv ? 'Registre e emita as reservas por trecho.' : 'Libere o adiantamento da viagem.'} />

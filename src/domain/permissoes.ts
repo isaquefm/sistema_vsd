@@ -20,6 +20,15 @@ export const ROTAS: Record<ItemMenu, string> = {
   despesas: '/despesas', conferencia: '/conferencia', admin: '/admin', relatorios: '/relatorios',
 }
 
+/** Rotas liberadas por perfil: os itens do menu, mais as telas de quem também viaja. */
+export function podeAcessar(p: Perfil, rota: string): boolean {
+  if (rota === '/' || rota === '/lacunas' || rota === '/perfil') return true
+  if (rota === '/viagens/nova') return p === 'VIA' || p === 'GES' || p === 'DFI'
+  if (rota === '/despesas' && (p === 'VIA' || p === 'GES' || p === 'DFI')) return true
+  if (rota.startsWith('/viagens')) return true
+  return MENU[p].some((m) => ROTAS[m.item] === rota)
+}
+
 export const podeSolicitar = (p: Perfil) => p === 'VIA' || p === 'GES' || p === 'DFI' // CONFIRMAR NA MATRIZ: quem solicita (DFI: ver Lacunas)
 export const podeCancelarViagem = (p: Perfil) => p === 'VIA' || p === 'GES' || p === 'ADM' // CONFIRMAR NA MATRIZ: quem cancela e quando
 export const podeVerPainel = (p: Perfil) => p === 'DFI' || p === 'GES' || p === 'FIN'

@@ -47,6 +47,10 @@ describe('fluxo – solicitação e aprovação', () => {
     expect(() => F.decidir(v, ctx('u_carlos'), true)).toThrow(/RN03/)
     expect(() => F.decidir(viagem('v110'), ctx('u_renata'), true)).toThrow()
   })
+  it('datas: trecho no passado é recusado também no servidor', () => {
+    const passado = { ...nova, trechos: nova.trechos.map((t) => ({ ...t, data: '2026-12-01' })) }
+    expect(() => F.criar(passado, ctx('u_renata'), { viagens: [], id: 'v904', numero: 'x' })).toThrow(/passado/)
+  })
   it('transição inválida é recusada', () => {
     expect(() => F.iniciarConferencia(viagem('v110'), ctx('u_marcos'))).toThrow()
   })

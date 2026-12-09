@@ -30,6 +30,7 @@ function Usuarios() {
   const [ed, setEd] = useState<Usuario | null>(null)
   const [senha, setSenha] = useState('')
   const novo = !!ed && !usuarios.some((x) => x.id === ed.id)
+  const duplicado = !!ed && usuarios.some((u) => u.id !== ed.id && u.email.trim().toLowerCase() === ed.email.trim().toLowerCase())
   const lista = usuarios.filter((u) => u.nome.toLowerCase().includes(q.toLowerCase()) && (!fp || u.perfil === fp))
   return (
     <>
@@ -51,7 +52,8 @@ function Usuarios() {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ed.ativo} onChange={(e) => setEd({ ...ed, ativo: e.target.checked })} /> Ativo</label>
           <Field label={novo ? 'Senha inicial (obrigatória)' : 'Nova senha (deixe em branco para manter)'} dica="Ao menos 8 caracteres, com letras e números. Guardada com hash bcrypt.">
             <input type="password" autoComplete="new-password" className={inputCls} value={senha} onChange={(e) => setSenha(e.target.value)} /></Field>
-          <Button disabled={!ed.nome || !ed.email || (novo && !senha)} onClick={async () => { if (await salvarUsuario(ed, senha)) { setEd(null); setSenha('') } }}>Salvar</Button>
+          {duplicado && <Alerta tom="reprovado">Já existe um usuário com este e-mail.</Alerta>}
+          <Button disabled={!ed.nome.trim() || !ed.email.trim() || duplicado || (novo && !senha)} onClick={async () => { if (await salvarUsuario(ed, senha)) { setEd(null); setSenha('') } }}>Salvar</Button>
         </div>}
       </Drawer>
     </>

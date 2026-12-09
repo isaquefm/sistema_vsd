@@ -16,7 +16,10 @@ export function ListaViagens() {
   const { viagens, usuarios } = useStore()
   const nav = useNavigate()
   const [params] = useSearchParams()
-  const [q, setQ] = useState(params.get('q') ?? '')
+  const busca = params.get('q') ?? ''
+  const [q, setQ] = useState(busca)
+  const [anterior, setAnterior] = useState(busca)
+  if (busca !== anterior) { setAnterior(busca); setQ(busca) }
   const nome = (id: string) => usuarios.find((x) => x.id === id)?.nome ?? ''
   const lista = viagens
     .filter((v) => u.perfil !== 'VIA' || v.viajanteId === u.id)
@@ -60,7 +63,7 @@ export function DetalheViagem() {
   const [motivo, setMotivo] = useState('')
   const [retorno, setRetorno] = useState(false)
   const v = viagens.find((x) => x.id === id)
-  if (!v) return <EmptyState titulo="Viagem não encontrada" />
+  if (!v || (u.perfil === 'VIA' && v.viajanteId !== u.id)) return <EmptyState titulo="Viagem não encontrada" />
   const viajante = usuarios.find((x) => x.id === v.viajanteId)
   const projeto = projetos.find((p) => p.id === v.projetoId)
   const dono = v.viajanteId === u.id

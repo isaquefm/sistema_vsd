@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from './components/Shell'
 import { useStore } from './store'
@@ -8,12 +8,13 @@ import Conferencia from './pages/Conferencia'
 import Despesas from './pages/Despesas'
 import Lacunas from './pages/Lacunas'
 import Login from './pages/Login'
-import Painel from './pages/Painel'
 import Pendencias from './pages/Pendencias'
 import Perfil from './pages/Perfil'
 import Reservas from './pages/Reservas'
 import SolicitarViagem from './pages/SolicitarViagem'
 import { DetalheViagem, ListaViagens } from './pages/Viagens'
+
+const Painel = lazy(() => import('./pages/Painel')) // o painel (Recharts) só carrega quando aberto
 
 export default function App() {
   const token = useStore((s) => s.token)
@@ -42,7 +43,7 @@ export default function App() {
           <Route path="reservas" element={<Reservas />} />
           <Route path="despesas" element={<Despesas />} />
           <Route path="conferencia" element={<Conferencia />} />
-          <Route path="relatorios" element={<Painel />} />
+          <Route path="relatorios" element={<Suspense fallback={<p role="status">Carregando painel…</p>}><Painel /></Suspense>} />
           <Route path="admin" element={<Admin />} />
           <Route path="lacunas" element={<Lacunas />} />
           <Route path="perfil" element={<Perfil />} />

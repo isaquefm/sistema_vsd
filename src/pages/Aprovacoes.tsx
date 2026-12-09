@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { brl, dataBR, diffDias } from '../domain/formato'
+import { exigeDiretoria } from '../domain/regras'
 import { useStore, useUsuario } from '../store'
 import {
   Alerta, ApprovalPanel, Button, Card, ConfirmDialog, EmptyState, EstimativaLinhas, Field, inputCls, PageHeader, StatusBadge, Tag, TripHeader,
@@ -8,7 +9,7 @@ import {
 
 export default function Aprovacoes() {
   const u = useUsuario()!
-  const { viagens, usuarios, projetos, decidir, devolverParaAjuste, limparErro, hoje } = useStore()
+  const { viagens, usuarios, projetos, decidir, devolverParaAjuste, limparErro, hoje, politica } = useStore()
   const [params, setParams] = useSearchParams()
   const [acao, setAcao] = useState<'aprovar' | 'reprovar' | 'devolver' | null>(null)
   const [coment, setComent] = useState('')
@@ -73,7 +74,7 @@ export default function Aprovacoes() {
         </div>
       )}
       <ConfirmDialog aberto={!!acao} titulo={acao === 'aprovar' ? 'Aprovar esta viagem?' : acao === 'devolver' ? 'Devolver para ajuste?' : 'Reprovar esta viagem?'} perigo={acao === 'reprovar'} rotuloOk={acao === 'aprovar' ? 'Aprovar' : acao === 'devolver' ? 'Devolver' : 'Reprovar'}
-        texto={acao === 'devolver' ? 'O viajante corrige a solicitação e reenvia; ela volta para a primeira alçada.' : acao === 'aprovar' && sel ? (sel.status === 'aguardando_gestor' && (sel.estimativa.total > 6000 || sel.internacional) ? 'Seguirá para a diretoria (RN02).' : 'A viagem seguirá para reservas.') : undefined}
+        texto={acao === 'devolver' ? 'O viajante corrige a solicitação e reenvia; ela volta para a primeira alçada.' : acao === 'aprovar' && sel ? (sel.status === 'aguardando_gestor' && exigeDiretoria(sel.estimativa.total, sel.internacional, politica) ? 'Seguirá para a diretoria (RN02).' : 'A viagem seguirá para reservas.') : undefined}
         onCancelar={() => { setAcao(null); setErro('') }} onOk={concluir}>
         <div className="mt-3"><Field label={acao === 'reprovar' ? 'Justificativa (obrigatória)' : acao === 'devolver' ? 'O que deve ser ajustado (obrigatório)' : 'Comentário (opcional)'} erro={erro}>
           <textarea className={inputCls + ' h-20 py-2'} value={coment} onChange={(e) => setComent(e.target.value)} /></Field></div>
